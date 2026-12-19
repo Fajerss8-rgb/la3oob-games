@@ -1,0 +1,180 @@
+/* واجهات الهوست: برا السالفة، توب ١٠، المافيا، قول بس لا تقول، ولا كلمة */
+const sel = (key, val, opts) => `<select data-chg="cfg" data-key="${key}">${opts.map(([v, l]) => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+const chk = (key, val, l) => `<label class="chk"><input type="checkbox" data-chg="cfg" data-key="${key}" ${val ? 'checked' : ''}> ${l}</label>`;
+const frow = (l, c) => `<div class="frow"><label>${l}</label>${c}</div>`;
+const ghead = (extra = '', setup = true) => `<div class="ghead"><h2>${gmeta(S.gtype).name}</h2>${extra}${setup ? '<button class="btn ghost sm" data-a="toSetup">⚙ الإعدادات</button>' : ''}</div>`;
+const SECS = (arr) => arr.map((s) => [s, s >= 60 && s % 60 === 0 ? s / 60 + ' دقيقة' : s + ' ثانية']);
+const online = () => S.players.filter((p) => p.on);
+
+/* ---------- برا السالفة ---------- */
+R.host.outsider = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup' || ph === 'result') {
+    const on = new Set(v.cfg.cats);
+    const chips = v.cats.map((c) => {
+      const n = new Set(on); n.has(c.id) ? n.delete(c.id) : n.add(c.id);
+      return `<button class="cat ${on.has(c.id) ? 'on' : ''}" data-a="cfg" data-p="${attr({ cats: [...n] })}">${c.icon} ${c.name} <small>${c.left}/${c.n}</small></button>`;
+    }).join('');
+    let res = '';
+    if (ph === 'result') {
+      res = `<div class="panel res"><h3>${v.res.winner === 'outsider' ? '🕵️ فاز برا السالفة' : '🎉 فاز اللاعبون'}</h3>
+        <p>السالفة: <b>${esc(v.word)}</b> — برا السالفة: <b>${esc(v.outsider)}</b></p><small>${esc(v.res.why || '')}</small>${v.guess ? `<p>تخمينه: ${esc(v.guess)}</p>` : ''}</div>`;
+    }
+    return ghead('', false) + res + `<div class="panel"><h4>الفئات (اختر واحدة أو أكثر)</h4><div class="cats">${chips}</div>
+      <div class="rowbtns">${B('الكل', 'cfg', { cats: v.cats.map((c) => c.id) }, 'ghost sm')}${B('لا شيء', 'cfg', { cats: [] }, 'ghost sm')}</div>
+      ${frow('وقت النقاش', sel('discuss', v.cfg.discuss, SECS([120, 180, 300, 480, 600])))}</div>
+      <div class="cta">${B(ph === 'result' ? 'جولة جديدة ▶' : 'ابدأ الجولة ▶', 'start', null, 'dark big')}<small>${online().length} لاعب متصل (الحد الأدنى ${v.min})</small></div>`;
+  }
+  let h = ghead(chip('جولة ' + v.round) + chip(esc(v.catName)));
+  h += `<div class="panel secret"><div class="lbl">السالفة</div><div class="big">${esc(v.word)}</div><div class="lbl">برا السالفة</div><div class="big r">${esc(v.outsider)}</div></div>`;
+  if (ph === 'discuss') h += timer() + `<div class="cta">${B('فتح التصويت', 'openVote', null, 'dark big')}</div>`;
+  if (ph === 'vote') {
+    h += `<div class="panel"><h4>التصويت: ${v.voted}/${v.total}</h4>${(v.votesList || []).map((x) => `<div class="vl">${esc(x.from)} ← ${esc(x.to)}</div>`).join('') || '<small>لم يصوّت أحد</small>'}</div>
+      <div class="cta">${B('إغلاق التصويت', 'closeVote', null, 'dark big')}</div>`;
+  }
+  if (ph === 'guess') {
+    h += `<div class="panel"><h4>اللاعبون كشفوه: ${esc(v.votedOut)}</h4><p>تخمين برا السالفة: <b>${v.guess ? esc(v.guess) : 'ينتظر…'}</b></p>
+      <div class="rowbtns">${B('✔ تخمين صحيح', 'judge', { ok: true }, 'ok')}${B('✖ خطأ', 'judge', { ok: false }, 'no')}</div></div>`;
+  }
+  return h;
+};
+
+/* ---------- توب ١٠ ---------- */
+R.host.top10 = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') {
+    return ghead('', false) + `<div class="panel">${frow('النمط', sel('mode', v.cfg.mode, [['teams', 'فرق'], ['solo', 'فردي']]))}
+      ${frow('وقت الجولة', sel('secs', v.cfg.secs, SECS([60, 90, 120, 150, 180, 240, 300])))}
+      ${frow('أقصى أخطاء لكل فريق/لاعب', sel('maxWrong', v.cfg.maxWrong, [[0, 'بلا حد'], [1, 1], [2, 2], [3, 3], [5, 5], [8, 8]]))}
+      ${frow('مكافأة الأكثر إجابات', sel('bonus', v.cfg.bonus, [[0, 'بدون'], [1, '+١'], [2, '+٢'], [3, '+٣'], [5, '+٥']]))}
+      <small>قوائم متاحة: ${v.left}</small></div>
+      ${v.cfg.mode === 'teams' ? teamBox() : ''}<div class="cta">${B('ابدأ ▶', 'start', null, 'dark big')}</div>`;
+  }
+  let h = ghead(chip('جولة ' + v.round) + chip(esc(v.cat || '')));
+  h += `<h3 class="qtitle">${esc(v.title)}</h3>` + (ph === 'play' ? timer() : '');
+  const open = v.items.filter((x) => !x.byId);
+  h += `<div class="t10list">${v.items.map((x) => `<div class="t10 ${x.byId ? 'got' : ''}"><span class="n">${x.i + 1}</span><span class="tx">${esc(x.text)}</span><span class="pt">${x.pts}</span><small>${x.byId ? esc(x.by) : ''}</small></div>`).join('')}</div>`;
+  if (ph === 'play') {
+    if (v.misses.length) {
+      h += `<div class="panel"><h4>تخمينات غير مطابقة</h4>${v.misses.map((m) => `<div class="miss"><span>${esc(m.text)} <small>— ${esc(m.who)}</small></span>
+        <select id="ms${m.id}">${open.map((x) => `<option value="${x.i}">${esc(x.text)}</option>`).join('')}</select>${B('اعتمد', 'accept', { id: m.id }, 'ok sm', `data-in="item:ms${m.id}"`)}</div>`).join('')}</div>`;
+    }
+    const e = v.ents || [];
+    h += `<form class="panel inl" data-a="hostGuess" data-in="ent:hge,text:hgt" data-clear="hgt"><select id="hge">${e.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><input id="hgt" placeholder="سجّل تخمين بنفسك" autocomplete="off"><button class="btn dark sm">إضافة</button></form>
+      <div class="wr">${e.map((x) => `<span class="pill">${esc(x.name)}: ✗${v.wrong[x.id] || 0}</span>`).join('')}</div>
+      <div class="cta">${B('إنهاء الجولة وكشف الباقي', 'end', null, 'dark')}</div>`;
+  } else {
+    h += `<div class="cta">${v.bonusTo ? `<p>مكافأة الأكثر إجابات: <b>${esc((v.ents.find((x) => x.id === v.bonusTo) || {}).name)}</b></p>` : ''}${B('القائمة التالية ▶', 'next', null, 'dark big')}</div>`;
+  }
+  return h;
+};
+
+/* ---------- المافيا ---------- */
+function rolesTable(v) {
+  return `<div class="panel"><h4>الأدوار (للهوست فقط)</h4><div class="rtab">${v.roles.map((r) => `<div class="rrow ${r.alive ? '' : 'dead'} r-${r.r}"><span>${esc(r.name)}</span><b>${r.role}</b>${r.alive ? '' : '<small>خرج</small>'}</div>`).join('')}</div></div>`;
+}
+R.host.mafia = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') {
+    const n = online().length;
+    return ghead('', false) + `<div class="panel">
+      ${frow('عدد المافيا', sel('mafia', v.cfg.mafia, [[0, 'تلقائي (' + v.autoMafia + ')'], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]]))}
+      ${frow('وقت الليل', sel('night', v.cfg.night, SECS([30, 45, 60, 90, 120])))}
+      ${frow('وقت النقاش', sel('discuss', v.cfg.discuss, SECS([60, 120, 180, 300, 480])))}
+      ${chk('joker', v.cfg.joker, 'الجوكر (يفوز إذا صوّتوا عليه)')}${chk('bomber', v.cfg.bomber, 'الانتحاري (يأخذ معه لاعباً)')}
+      ${n <= 10 && v.cfg.joker && v.cfg.bomber ? '<small class="warn">الجمع بين الجوكر والانتحاري يحتاج أكثر من ١٠ لاعبين، سيُلغى الانتحاري.</small>' : ''}
+      <small>الأدوار الإجبارية: مافيا، مواطن، طبيب، محقق. أول ليلتين التصويت اختياري.</small></div>
+      <div class="cta">${B('وزّع الأدوار ▶', 'start', null, 'dark big')}<small>${n} لاعب متصل (الحد الأدنى ${v.min})</small></div>`;
+  }
+  let h = ghead(chip('الليلة ' + v.night) + chip('أحياء ' + v.aliveN) + chip('مافيا ' + v.mafiaN));
+  h += rolesTable(v);
+  if (ph === 'roles') h += `<div class="cta"><p>الأدوار وصلت للجوالات.</p>${B('ابدأ الليل 🌙', 'night', null, 'dark big')}</div>`;
+  if (ph === 'night') {
+    const a = v.act || { mafia: {} };
+    h += timer() + `<div class="panel"><h4>إجراءات الليل</h4><div>مافيا: ${Object.entries(a.mafia).map(([x, y]) => `${esc(x)} ← ${esc(y)}`).join('، ') || '…'}</div>
+      <div>الطبيب: ${a.doctor ? esc(a.doctor) : '…'}</div><div>المحقق: ${a.detective ? esc(a.detective) : '…'}</div></div>
+      <div class="cta">${B('إنهاء الليل الآن', 'endNight', null, 'dark')}</div>`;
+  }
+  if (ph === 'dawn') {
+    h += `<div class="panel res"><h3>${v.nres.out ? 'خرج: ' + esc(v.nres.out) : 'ما خرج أحد الليلة'}</h3>${v.nres.saved ? '<small>الطبيب أنقذ الهدف</small>' : ''}</div>
+      <div class="cta">${B('ابدأ النهار ☀️', 'toDay', null, 'dark big')}</div>`;
+  }
+  if (ph === 'day') {
+    h += `<div class="panel res"><h4>نتيجة الليل: ${v.nres && v.nres.out ? 'خرج ' + esc(v.nres.out) : 'لم يخرج أحد'}</h4></div>` + timer() +
+      `<div class="cta">${B('فتح التصويت', 'openVote', null, 'dark big')}${v.canSkipVote ? B('تخطي التصويت (اختياري)', 'skipVote', null, 'ghost') : '<small>التصويت إجباري من الليلة الثالثة</small>'}</div>`;
+  }
+  if (ph === 'vote') {
+    h += `<div class="panel"><h4>التصويت ${v.voted}/${v.need}</h4>${(v.votesList || []).map((x) => `<div class="vl">${esc(x.from)} ← ${esc(x.to)}</div>`).join('')}</div><div class="cta">${B('إغلاق التصويت', 'closeVote', null, 'dark big')}</div>`;
+  }
+  if (ph === 'bomb') h += `<div class="panel res"><h3>الانتحاري ${esc(v.vres.out)} يختار من يأخذه معه…</h3></div>`;
+  if (ph === 'voteResult') {
+    const r = v.vres || {};
+    h += `<div class="panel res"><h3>${r.skipped ? 'تم تخطي التصويت' : r.out ? 'أُقصي: ' + esc(r.out) : 'تعادل، ما أُقصي أحد'}</h3>${r.bombed ? `<p>الانتحاري أخذ معه: ${esc(r.bombed)}</p>` : ''}${v.jokerWon ? '<p>🃏 كان جوكر!</p>' : ''}</div>
+      <div class="cta">${B('الليل التالي 🌙', 'night', null, 'dark big')}</div>`;
+  }
+  if (ph === 'over') {
+    h += `<div class="panel res"><h3>${v.result.winner === 'mafia' ? '🎩 فازت المافيا' : v.result.winner === 'joker' ? '🃏 فاز الجوكر' : '🎉 فاز المواطنون'}</h3></div>
+      <div class="cta">${B('لعبة جديدة', 'toSetup', null, 'dark big')}</div>`;
+  } else h += `<div class="rowbtns sm">${B('إنهاء: فوز المواطنين', 'forceEnd', { winner: 'citizens' }, 'ghost sm', 'data-confirm="إنهاء اللعبة بفوز المواطنين؟"')}${B('إنهاء: فوز المافيا', 'forceEnd', { winner: 'mafia' }, 'ghost sm', 'data-confirm="إنهاء اللعبة بفوز المافيا؟"')}</div>`;
+  return h;
+};
+
+/* ---------- قول بس لا تقول ---------- */
+function cardView(c) {
+  return `<div class="tcard"><div class="tw">${esc(c.w)}</div><div class="tx">${c.x.map((x) => `<span>${esc(x)}</span>`).join('')}</div></div>`;
+}
+R.host.taboo = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') {
+    return ghead('', false) + `<div class="panel">${frow('وقت الدور', sel('secs', v.cfg.secs, SECS([30, 45, 60, 90, 120])))}
+      ${frow('عند نطق كلمة ممنوعة', sel('penalty', v.cfg.penalty, [['minus', 'إلغاء الكارت وخصم نقطة'], ['cancel', 'إلغاء الكارت فقط']]))}
+      ${frow('مرات التخطي في الدور', sel('skips', v.cfg.skips, [[0, 'بدون'], [1, 1], [2, 2], [3, 3], [5, 5]]))}
+      ${frow('نقاط الكلمة', sel('pts', v.cfg.pts, [[1, 1], [2, 2], [3, 3]]))}<small>كروت متاحة: ${v.left}</small></div>
+      ${teamBox()}<div class="cta">${B('ابدأ ▶', 'start', null, 'dark big')}</div>`;
+  }
+  let h = ghead(chip('الدور ' + (v.turn + 1)) + chip(esc(v.teamName), tcls(v.team)));
+  if (ph === 'ready') {
+    h += `<div class="panel res"><h3>الواصف: ${esc(v.describer)}</h3><div class="chips">${(v.candidates || []).map((c) => `<button class="pl on ${c.id === v.describerId ? 'sel' : ''}" data-a="pick" data-p='{"pid":"${c.id}"}'>${esc(c.name)}</button>`).join('')}</div></div>
+      <div class="cta">${B('ابدأ الدور ▶', 'go', null, 'dark big')}</div>`;
+  }
+  if (ph === 'play') {
+    h += timer() + (v.card ? cardView(v.card) : '') + `<div class="actbtns">${B('✔ صح', 'ok', null, 'ok big')}${B('✖ مخالفة', 'bad', null, 'no big')}${B('⏭ تخطي (' + v.skipsLeft + ')', 'skip', null, 'ghost big')}</div>
+      <div class="wr"><span class="pill">✔ ${v.tally.ok}</span><span class="pill">✖ ${v.tally.bad}</span><span class="pill">⏭ ${v.tally.skip}</span></div>
+      <div class="cta">${B('إنهاء الدور', 'endTurn', null, 'ghost sm')}</div>`;
+  }
+  if (ph === 'turnEnd') {
+    h += `<div class="panel res"><h3>انتهى الدور</h3><p>صح ${v.tally.ok} · مخالفات ${v.tally.bad} · تخطي ${v.tally.skip}</p></div><div class="cta">${B('الدور التالي ▶', 'next', null, 'dark big')}</div>`;
+  }
+  return h;
+};
+
+/* ---------- ولا كلمة ---------- */
+R.host.charades = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') {
+    const on = new Set(v.cfg.cats);
+    const chips = v.cats.map((c) => { const n = new Set(on); n.has(c.id) ? n.delete(c.id) : n.add(c.id); return `<button class="cat ${on.has(c.id) ? 'on' : ''}" data-a="cfg" data-p="${attr({ cats: [...n] })}">${c.icon} ${c.name} <small>${c.left}</small></button>`; }).join('');
+    return ghead('', false) + `<div class="panel">${frow('النمط', sel('mode', v.cfg.mode, [['teams', 'فرق'], ['solo', 'فردي']]))}
+      ${frow('وقت التمثيل', sel('secs', v.cfg.secs, SECS([30, 45, 60, 90, 120])))}
+      ${frow('نقاط التخمين', sel('pts', v.cfg.pts, [[1, 1], [2, 2], [3, 3]]))}
+      ${frow('تغيير الكلمة (مرات)', sel('skips', v.cfg.skips, [[0, 'بدون'], [1, 1], [2, 2]]))}
+      ${chk('actorBonus', v.cfg.actorBonus, 'نقطة للممثل عند النجاح')}${chk('speedBonus', v.cfg.speedBonus, 'مكافأة السرعة (قبل نصف الوقت)')}
+      <h4>الفئات</h4><div class="cats">${chips}</div></div>${v.cfg.mode === 'teams' ? teamBox() : ''}<div class="cta">${B('ابدأ ▶', 'start', null, 'dark big')}</div>`;
+  }
+  let h = ghead(chip('الدور ' + (v.turn + 1)) + (v.teamName ? chip(esc(v.teamName), tcls(v.team)) : ''));
+  if (ph === 'ready') {
+    h += `<div class="panel res"><h3>الممثل: ${esc(v.actor)}</h3><div class="chips">${(v.candidates || []).map((c) => `<button class="pl on ${c.id === v.actorId ? 'sel' : ''}" data-a="pick" data-p='{"pid":"${c.id}"}'>${esc(c.name)}</button>`).join('')}</div></div>
+      <div class="cta">${B('ابدأ الدور ▶', 'go', null, 'dark big')}</div>`;
+  }
+  if (ph === 'play') {
+    h += timer() + `<div class="tcard"><div class="lbl">${esc(v.catName)}</div><div class="tw">${esc(v.word)}</div></div>`;
+    if (v.cfg.mode === 'teams') h += `<div class="actbtns">${B('✔ خمّنوها', 'ok', null, 'ok big')}${B('✖ مخالفة (تكلم)', 'bad', null, 'no big')}${B('🔄 غيّر (' + v.skipsLeft + ')', 'skip', null, 'ghost big')}</div>`;
+    else h += `<div class="panel"><h4>مين خمّنها؟</h4><div class="chips">${(v.guessers || []).map((c) => B(esc(c.name), 'ok', { guesser: c.id }, 'ok sm')).join('')}</div></div>
+      <div class="actbtns">${B('✖ مخالفة', 'bad', null, 'no')}${B('🔄 غيّر (' + v.skipsLeft + ')', 'skip', null, 'ghost')}</div>`;
+  }
+  if (ph === 'turnEnd') {
+    h += `<div class="panel res"><h3>${v.res === 'ok' ? '✔ تم التخمين' : v.res === 'bad' ? '✖ أُلغيت (مخالفة)' : '⏰ انتهى الوقت'}</h3><p>الكلمة: <b>${esc(v.word)}</b></p>${v.guesser ? `<p>المخمّن: ${esc(v.guesser)}</p>` : ''}</div>
+      <div class="cta">${B('الدور التالي ▶', 'next', null, 'dark big')}</div>`;
+  }
+  return h;
+};

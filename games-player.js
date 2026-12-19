@@ -1,0 +1,115 @@
+/* جوال اللاعب: يرى معلوماته الخاصة فقط */
+const pmsg = (title, sub = '', cls = 't') => `<div class="pwait card ${cls}"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>`;
+const follow = () => pmsg('تابع الشاشة 📺', 'الهوست يدير اللعبة');
+
+R.player.outsider = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') return pmsg('انتظر الهوست يبدأ الجولة…');
+  if (ph === 'result') {
+    return `<div class="card ${v.iAmOutsider ? 'k' : 'y'} psecret"><div class="lbl">السالفة كانت</div><div class="pbig">${esc(v.word)}</div><div class="lbl">برا السالفة</div><div class="pbig">${esc(v.outsider)}</div>
+      <h3>${v.res.winner === 'outsider' ? '🕵️ فاز برا السالفة' : '🎉 فاز اللاعبون'}</h3></div>`;
+  }
+  if (!v.inRound) return pmsg('انتظر الجولة الجاية', 'دخلت والجولة شغالة');
+  let h = `<div class="chips">${chip('الفئة: ' + esc(v.catName))}</div>`;
+  if (v.secret) {
+    h += v.secret.out
+      ? `<div class="card k psecret out"><div class="pbig">أنت برا السالفة! 🤫</div><p>جاري بالنقاش وحاول ما ينكشف أمرك</p></div>`
+      : `<div class="card y psecret"><div class="lbl">السالفة</div><div class="pbig">${esc(v.secret.word)}</div></div>`;
+  }
+  if (ph === 'discuss') h += timer();
+  if (ph === 'vote') {
+    if (v.myVote) h += pmsg('تم تصويتك ✔', 'انتظر الباقين…');
+    else h += `<h3 class="ptitle">مين برا السالفة؟</h3><div class="vgrid">${v.parts.filter((p) => p.id !== S.me.id).map((p) => B(esc(p.name), 'vote', { target: p.id }, 'dark big')).join('')}</div>`;
+  }
+  if (ph === 'guess') {
+    if (v.canGuess) h += `<h3 class="ptitle">انكشفت! خمّن السالفة</h3><form class="inl" data-a="guess" data-in="text:gs"><input id="gs" placeholder="اكتب تخمينك" autocomplete="off" maxlength="40"><button class="btn dark">أرسل</button></form>`;
+    else h += pmsg('برا السالفة انكشف', 'ينتظر تخمينه…', 'p');
+  }
+  return h;
+};
+
+R.player.top10 = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup' || !v.items) return pmsg('انتظر الهوست يبدأ…');
+  let h = `<h3 class="ptitle">${esc(v.title)}</h3>` + (ph === 'play' ? timer() : '');
+  h += `<div class="t10list p">${v.items.map((x) => `<div class="t10 ${x.byId ? 'got' : ''} ${x.late ? 'late' : ''}"><span class="n">${x.i + 1}</span><span class="tx">${x.text ? esc(x.text) : ''}</span><span class="pt">${x.pts}</span></div>`).join('')}</div>`;
+  if (ph === 'play') {
+    if (!v.ent) h += pmsg('ما انضممت لفريق', 'اطلب من الهوست يضيفك', 'k');
+    else if (v.locked) h += pmsg('استنفدتم أخطاءكم ✋', 'تابعوا الباقين', 'k');
+    else h += `<form class="inl guessf" data-a="guess" data-in="text:g1" data-clear="g1"><input id="g1" placeholder="اكتب تخمينك" autocomplete="off" maxlength="40"><button class="btn dark">خمّن</button></form>`;
+  }
+  return h;
+};
+
+R.player.mafia = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') return pmsg('انتظر الهوست يوزّع الأدوار…');
+  if (!v.inGame) return pmsg('اللعبة شغالة', 'تابع الشاشة 📺', 'p');
+  const m = v.me;
+  const roleCls = { mafia: 'k', citizen: 't', doctor: 't', detective: 'p', joker: 'o', bomber: 'o' }[m.role];
+  let h = `<div class="card ${roleCls} psecret role"><div class="lbl">دورك</div><div class="pbig">${m.roleName}</div>${m.alive ? '' : '<p>خرجت من اللعبة 👻</p>'}
+   ${m.mates ? `<p>المافيا معك: ${m.mates.map((x) => esc(x.name) + (x.alive ? '' : ' (خرج)')).join('، ') || 'أنت وحدك'}</p>` : ''}</div>`;
+  if (ph === 'over') {
+    h += `<h3 class="ptitle">${v.result.winner === 'mafia' ? '🎩 فازت المافيا' : v.result.winner === 'joker' ? '🃏 فاز الجوكر' : '🎉 فاز المواطنون'}</h3>
+      <div class="rtab">${v.roles.map((r) => `<div class="rrow r-${r.r}"><span>${esc(r.name)}</span><b>${r.role}</b></div>`).join('')}</div>`;
+    return h;
+  }
+  if (ph === 'night') {
+    h += timer();
+    if (v.act) {
+      const kind = v.act.kind;
+      const label = { mafia: 'اختر من تقصيه الليلة', doctor: 'اختر من تحميه', detective: 'اختر من تفحصه' }[kind];
+      if (kind === 'detective' && v.act.chosen) {
+        h += `<div class="card ${v.act.result && v.act.result.mafia ? 'k' : 't'} psecret"><div class="lbl">نتيجة الفحص: ${esc(v.act.chosenName)}</div><div class="pbig">${v.act.result && v.act.result.mafia ? 'مافيا 🎩' : 'بريء ✔'}</div></div>`;
+      } else {
+        h += `<h3 class="ptitle">${label}</h3>${v.act.chosenName ? `<p class="chosen">اخترت: <b>${esc(v.act.chosenName)}</b> (تقدر تغيّر)</p>` : ''}<div class="vgrid">${v.act.targets.map((t) => B(esc(t.name), 'act', { target: t.id }, 'dark big ' + (v.act.chosen === t.id ? 'hl' : ''))).join('')}</div>`;
+      }
+    } else if (m.alive) h += pmsg('الليل… نم 😴', 'انتظر الصباح');
+    if (m.role === 'detective' && m.log && m.log.length) h += `<div class="panel"><h4>سجل الفحص</h4>${m.log.map((l) => `<div>ليلة ${l.night}: ${esc(l.name)} — ${l.mafia ? 'مافيا' : 'بريء'}</div>`).join('')}</div>`;
+    return h;
+  }
+  if (ph === 'vote') {
+    if (!m.alive) return h + pmsg('تابع التصويت من الشاشة 📺', '', 'p');
+    if (v.myVote) return h + pmsg('تم تصويتك ✔', 'انتظر الباقين…');
+    return h + `<h3 class="ptitle">صوّت لإقصاء مشتبه به</h3><div class="vgrid">${(v.voteTargets || []).map((t) => B(esc(t.name), 'vote', { target: t.id }, 'dark big')).join('')}</div>`;
+  }
+  if (ph === 'bomb') {
+    if (v.bombTargets) return h + `<h3 class="ptitle">💣 اختر من تأخذه معك</h3><div class="vgrid">${v.bombTargets.filter((t) => t.id !== S.me.id).map((t) => B(esc(t.name), 'bomb', { target: t.id }, 'dark big')).join('')}</div>`;
+    return h + follow();
+  }
+  if (ph === 'roles') return h + pmsg('هذا دورك 🤫', 'لا تعرضه لأحد. انتظر بداية الليل');
+  return h + follow();
+};
+
+R.player.taboo = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') return pmsg('انتظر الهوست يبدأ…');
+  const mine = S.me && v.describerId === S.me.id;
+  let h = `<div class="chips">${chip(esc(v.teamName), tcls(v.team))}${chip('الواصف: ' + esc(v.describer || ''))}</div>`;
+  if (mine && ph === 'ready') h += pmsg('دورك! استعد…', 'الهوست بيبدأ الوقت', 'y');
+  if (ph === 'play') {
+    h += timer();
+    h += v.card ? `<div class="tcard"><div class="tw">${esc(v.card.w)}</div><div class="lbl">ممنوع تقول</div><div class="tx">${v.card.x.map((x) => `<span>${esc(x)}</span>`).join('')}</div></div>`
+      : (mine ? '' : pmsg('خمّنوا الكلمة 🗣', 'الواصف يوصف بدون الكلمات الممنوعة', 'p'));
+  }
+  if (ph === 'turnEnd') h += pmsg('انتهى الدور', `صح ${v.tally.ok} · مخالفات ${v.tally.bad}`, 'p');
+  if (ph === 'ready' && !mine) h += pmsg('استعدوا…', '', 'p');
+  return h;
+};
+
+R.player.charades = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') return pmsg('انتظر الهوست يبدأ…');
+  const mine = S.me && v.actorId === S.me.id;
+  let h = `<div class="chips">${v.teamName ? chip(esc(v.teamName), tcls(v.team)) : ''}${chip('الممثل: ' + esc(v.actor || ''))}</div>`;
+  if (ph === 'ready') h += mine ? pmsg('دورك! استعد للتمثيل 🎭', '', 'o') : pmsg('استعدوا للتخمين…', '', 'p');
+  if (ph === 'play') {
+    h += timer();
+    h += mine && v.word ? `<div class="card o psecret"><div class="lbl">${esc(v.catName || '')}</div><div class="pbig">${esc(v.word)}</div><p>🤫 مثّل بدون كلام!</p></div>` : pmsg('خمّنوا الكلمة 🤔', 'الممثل يمثّل بدون كلام', 'p');
+  }
+  if (ph === 'turnEnd') h += pmsg(v.res === 'ok' ? '✔ تم التخمين' : v.res === 'bad' ? '✖ أُلغيت' : '⏰ انتهى الوقت', v.word ? 'الكلمة: ' + esc(v.word) : '', 'p');
+  return h;
+};
+
+R.player.sinjim = () => follow();
+R.player.fawazeer = () => follow();

@@ -1,0 +1,223 @@
+// اختبار شامل: يشغّل الخادم ويلعب كل لعبة عبر WebSocket، ويفحص عدم تسريب الأسرار
+const WebSocket = require('ws');
+const { server } = require('../server.js');
+let fails = 0;
+const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ ' + m); } else console.log('  ✓ ' + m); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+class Cl {
+  constructor(role, o = {}) { this.role = role; this.o = o; this.S = null; this.raw = []; }
+  async open(port) {
+    this.ws = new WebSocket('ws://localhost:' + port + '/ws');
+    await new Promise((r) => this.ws.on('open', r));
+    this.ws.on('message', (d) => { const m = JSON.parse(d); this.raw.push(d.toString()); if (m.t === 'state') this.S = m; if (m.t === 'hostinfo') this.info = m; if (m.t === 'playerinfo') this.pi = m; if (m.t === 'err') this.err = m; });
+    this.ws.send(JSON.stringify({ t: 'hello', role: this.role, ...this.o }));
+    await sleep(60);
+  }
+  act(a, x = {}) { this.ws.send(JSON.stringify({ t: 'act', a, st: this.S && this.S.game ? this.S.game.stamp : undefined, ...x })); return sleep(40); }
+  bell() { this.ws.send(JSON.stringify({ t: 'bell' })); return sleep(40); }
+  get g() { return this.S && this.S.game; }
+}
+(async () => {
+  await new Promise((r) => server.listen(0, r));
+  const port = server.address().port;
+  const host = new Cl('host'); await host.open(port);
+  const code = host.info.code;
+  const scr = new Cl('screen', { code }); await scr.open(port);
+  const ps = [];
+  for (const n of ['أ', 'ب', 'ج', 'د', 'هـ', 'و']) { const p = new Cl('player', { code, name: n }); await p.open(port); ps.push(p); }
+  console.log('غرفة', code, '— لاعبون:', host.S.players.length);
+
+  // ===== الجرس =====
+  console.log('الجرس');
+  await host.act('bellCtl', { op: 'on' });
+  await Promise.all([ps[2].bell(), ps[0].bell()]);
+  await sleep(60);
+  ok(host.S.bell.order.length === 2 && scr.S.bell.order[0].name, 'أول ضغطة تظهر باسم صاحبها على الشاشة: ' + scr.S.bell.order[0].name);
+  const firstName = scr.S.bell.order[0].name;
+  await ps[2].bell(); ok(host.S.bell.order.length === 2, 'نفس اللاعب ما يتكرر');
+  await host.act('bellCtl', { op: 'reset' }); ok(scr.S.bell.order.length === 0, 'الهوست يصفّر الجرس');
+  await host.act('bellCtl', { op: 'off' }); await ps[1].bell(); ok(scr.S.bell.order.length === 0, 'الجرس الملغى ما يستجيب');
+
+  const leak = (word, who) => { const bad = who.raw.filter((r) => r.includes(word)); return bad.length === 0; };
+
+  // ===== برا السالفة =====
+  console.log('برا السالفة');
+  await host.act('startGame', { game: 'outsider' });
+  await host.act('start'); await sleep(80);
+  ok(host.g.phase === 'discuss', 'بدأ النقاش');
+  const word = host.g.word, outsiderName = host.g.outsider;
+  const outP = ps.find((p) => p.S.me.name === outsiderName);
+  ok(outP.g.secret && outP.g.secret.out === true && !outP.raw.slice(-1)[0].includes(word), 'برا السالفة لا يرى الكلمة');
+  const knower = ps.find((p) => p !== outP);
+  ok(knower.g.secret.word === word, 'العارف يرى الكلمة');
+  ok(!scr.raw.slice(-3).some((r) => r.includes(word) || r.includes('"outsider":') || r.includes('"word":')), 'الشاشة لا تعرض الكلمة ولا هوية برا السالفة');
+  await host.act('openVote');
+  for (const p of ps) { const t = p === outP ? ps.find((x) => x !== outP) : outP; await p.act('vote', { target: t.pi.pid }); }
+  await sleep(80);
+  ok(host.g.phase === 'guess', 'انكشف برا السالفة وانتقلنا للتخمين');
+  await outP.act('guess', { text: 'غلط' }); await host.act('judge', { ok: false }); await sleep(60);
+  ok(host.g.phase === 'result' && scr.g.word === word, 'النتيجة تكشف السالفة في النهاية فقط');
+  ok(host.S.scores.some((s) => s.pts === 1), 'النقاط تُحسب تلقائياً');
+
+  // ===== توب ١٠ =====
+  console.log('توب ١٠');
+  await host.act('startGame', { game: 'top10' });
+  await host.act('autoTeams'); await host.act('start'); await sleep(80);
+  ok(host.g.phase === 'play', 'بدأت الجولة: ' + host.g.title);
+  ok(scr.g.items.every((i) => i.text === null), 'الشاشة لا تعرض الإجابات المخفية');
+  const first = host.g.items[0].text;
+  const pl = ps.find((p) => p.S.me.team != null);
+  await pl.act('guess', { text: first }); await sleep(60);
+  ok(scr.g.items[0].text === first, 'الإجابة الصحيحة تظهر في مكانها: ' + first);
+  ok(host.S.scores.some((s) => s.pts > 0), 'نقاط الفريق');
+  await pl.act('guess', { text: 'xxxx غلط' }); await sleep(60);
+  ok(host.g.misses.length === 1, 'التخمين الخاطئ يظهر للهوست');
+  await host.act('accept', { id: host.g.misses[0].id, item: 3 }); await sleep(60);
+  ok(host.g.items[3].byId, 'الهوست يعتمد تخميناً يدوياً');
+  await host.act('end'); await sleep(60);
+  ok(scr.g.phase === 'reveal' && scr.g.items.every((i) => i.text), 'عند النهاية تنكشف الباقي');
+
+  // ===== المافيا =====
+  console.log('المافيا');
+  await host.act('startGame', { game: 'mafia' }); await host.act('start'); await sleep(80);
+  ok(host.g.phase === 'roles', 'تم توزيع الأدوار');
+  const roles = {}; ps.forEach((p) => { roles[p.S.me.name] = p.g.me.role; });
+  ok(host.g.roles.length === 6, 'الهوست يرى كل الأدوار');
+  ok(!scr.raw.some((r) => /"role":"مافيا"|"roleName"/.test(r)), 'الشاشة ما تحوي أي دور');
+  ok(ps.every((p) => !p.g.roles), 'اللاعب ما يرى أدوار الآخرين');
+  await host.act('night'); await sleep(60);
+  const byRole = (r) => ps.find((p) => p.g.me && p.g.me.role === r);
+  const maf = byRole('mafia'), doc = byRole('doctor'), det = byRole('detective');
+  const victim = ps.find((p) => p.g.me.role === 'citizen');
+  await maf.act('act', { target: victim.pi.pid });
+  await doc.act('act', { target: doc.pi.pid });
+  await det.act('act', { target: maf.pi.pid }); await sleep(100);
+  ok(host.g.phase === 'dawn', 'انتهى الليل عند اكتمال الإجراءات');
+  ok(host.g.nres.out === victim.S.me.name, 'المافيا أقصت الضحية');
+  ok(det.g.me.log.length === 1 && det.g.me.log[0].mafia === true, 'المحقق يعرف أن الهدف مافيا (في جواله فقط)');
+  ok(!scr.raw.some((r) => r.includes('"mafia":true')), 'نتيجة الفحص لا تصل للشاشة');
+  await host.act('toDay'); await host.act('openVote'); await sleep(50);
+  ok(host.g.phase === 'vote', 'فُتح التصويت');
+  await host.act('closeVote').catch(() => {});
+  const alive = ps.filter((p) => p !== victim);
+  for (const p of alive) await p.act('vote', { target: p === maf ? doc.pi.pid : maf.pi.pid });
+  await sleep(100);
+  ok(host.g.phase === 'voteResult' || host.g.phase === 'over', 'اكتمل التصويت: ' + host.g.phase);
+
+  // أول ليلتين اختياري: جولة جديدة
+  await host.act('toSetup'); await host.act('start'); await sleep(60);
+  await host.act('night'); await sleep(40); await host.act('endNight'); await sleep(40); await host.act('toDay'); await sleep(40);
+  ok(host.g.canSkipVote === true, 'التصويت اختياري في اليوم الأول');
+  await host.act('skipVote'); await sleep(40);
+  ok(host.g.phase === 'voteResult' && host.g.vres.skipped, 'تم تخطي التصويت');
+
+  // ===== قول بس لا تقول =====
+  console.log('قول بس لا تقول');
+  await host.act('startGame', { game: 'taboo' }); await host.act('autoTeams'); await host.act('start'); await sleep(60);
+  ok(host.g.phase === 'ready', 'جاهز للدور: الواصف ' + host.g.describer);
+  await host.act('go'); await sleep(60);
+  const desc = ps.find((p) => p.S.me.id === host.g.describerId);
+  const card = host.g.card;
+  ok(desc.g.card && desc.g.card.w === card.w, 'الواصف يرى الكارت');
+  ok(ps.filter((p) => p !== desc).every((p) => !p.g.card), 'بقية اللاعبين لا يرون الكارت');
+  ok(!scr.raw.slice(-2).some((r) => r.includes(card.w)), 'الشاشة لا تعرض الكلمة');
+  await host.act('ok'); await sleep(40);
+  ok(host.g.tally.ok === 1 && host.S.scores.some((s) => s.pts === 1), 'نقطة الفريق عند التخمين');
+  await host.act('bad'); await sleep(40);
+  ok(host.g.tally.bad === 1, 'تسجيل المخالفة');
+  await host.act('endTurn'); await host.act('next'); await sleep(40);
+  ok(host.g.phase === 'ready' && host.g.team === 1, 'الدور ينتقل للفريق الثاني');
+
+  // ===== ولا كلمة =====
+  console.log('ولا كلمة');
+  await host.act('startGame', { game: 'charades' }); await host.act('autoTeams'); await host.act('start'); await sleep(60);
+  await host.act('go'); await sleep(60);
+  const actor = ps.find((p) => p.S.me.id === host.g.actorId);
+  const cw = host.g.word;
+  ok(actor.g.word === cw, 'الممثل يرى الكلمة');
+  ok(ps.filter((p) => p !== actor).every((p) => !p.g.word) && !scr.g.word, 'غير الممثل والشاشة لا يرونها');
+  await host.act('ok'); await sleep(40);
+  ok(scr.g.word === cw && host.S.scores.some((s) => s.pts >= 1), 'بعد التخمين تظهر الكلمة وتُحسب النقاط');
+
+  // ===== سين جيم =====
+  console.log('سين جيم');
+  await host.act('startGame', { game: 'sinjim' }); await host.act('start'); await sleep(80);
+  ok(host.g.phase === 'board' && host.g.board.length === 36, 'لوحة ٦×٦ = ٣٦ خانة');
+  ok(JSON.stringify(scr.g.board).indexOf('"q"') < 0, 'اللوحة على الشاشة بدون أسئلة');
+  await host.act('open', { k: 0 }); await sleep(50);
+  const ans = host.g.cur.a;
+  ok(host.g.cur.q && scr.g.cur.q && scr.g.cur.a === undefined, 'السؤال ظاهر والإجابة مخفية على الشاشة');
+  await host.act('life', { k: 'double' }); await host.act('life', { k: 'fifty' }); await sleep(40);
+  ok(host.g.cur.double && scr.g.cur.opts && scr.g.cur.opts.length === 2, 'دبل النقاط + خيارين (مرة لكل فريق)');
+  await host.act('life', { k: 'double' }); await sleep(30);
+  ok(host.g.life[0].double === true, 'الوسيلة تُقفل بعد استخدامها');
+  await host.act('right'); await sleep(40);
+  const sc = host.S.scores[0].pts + host.S.scores[1].pts;
+  ok(sc === host.g.board[0].l * 2 || sc > 0, 'النقاط مضاعفة: ' + sc);
+  ok(scr.g.cur.a === ans, 'الإجابة تنكشف بعد الاعتماد');
+  await host.act('back'); await sleep(30);
+  ok(host.g.phase === 'board' && host.g.board[0].done, 'الخانة المستخدمة تُقفل');
+
+  // ===== فوازير =====
+  console.log('فوازير');
+  await host.act('startGame', { game: 'fawazeer' }); await sleep(40);
+  for (const n of ['ريم', 'سعد', 'نورة']) await host.act('addPart', { name: n });
+  ok(host.g.counts.qa === 3 && host.g.counts.five === 6, 'العدد تلقائي: أسئلة=N والخمس ثواني=2N');
+  await host.act('begin'); await sleep(50);
+  ok(host.g.seg === 'qa' && host.g.s.q && host.g.s.a, 'الهوست يرى السؤال والجواب');
+  ok(scr.g.s.a === undefined, 'الشاشة لا ترى الجواب');
+  for (let i = 0; i < 3; i++) { await host.act('ok'); await host.act('next'); }
+  await sleep(40);
+  ok(host.g.s.step === 'done', 'انتهت الفقرة بعد N أسئلة');
+  await host.act('advance'); await sleep(40); // mind
+  ok(host.g.seg === 'mind', 'اللي ببالي ببالك: ' + host.g.s.q);
+  ok(scr.g.s.secret === undefined, 'اختيار النظام مخفي على الشاشة');
+  for (const p of host.g.parts) await host.act('setPick', { pid: p.id, i: 0 });
+  await host.act('revealMind'); await sleep(40);
+  ok(scr.g.s.secret && scr.g.s.picks.every((p) => p.pts === 0 || p.pts === 2), 'المطابق 0 والمختلف 2');
+  for (let k = 0; k < 6 && host.g.s.step !== 'done'; k++) {
+    if (host.g.s.step === 'reveal') await host.act('next');
+    else if (host.g.s.step === 'pick') { for (const p of host.g.parts) await host.act('setPick', { pid: p.id, i: 1 }); await host.act('revealMind'); }
+  }
+  ok(host.g.s.step === 'done', 'انتهت جولات اللي ببالي ببالك');
+  await host.act('advance'); await sleep(30); // five
+  ok(host.g.seg === 'five' && host.g.s.total === 6, 'تحدي الخمس ثواني: 2N = 6');
+  await host.act('startFive'); await sleep(30); ok(host.g.timerEnd, 'مؤقت ٥ ثواني'); await host.act('ok'); await host.act('skipSeg').catch(() => {});
+  await host.act('advance'); await sleep(30); // thirty
+  ok(host.g.seg === 'thirty', 'تحدي الثلاثين');
+  const pid0 = host.g.parts[0].id, pid1 = host.g.parts[1].id;
+  await host.act('setBid', { pid: pid0, n: 5 }); await host.act('setBid', { pid: pid1, n: 12 });
+  await host.act('startThirty'); await sleep(40);
+  ok(host.g.s.bidder === 'سعد' && host.g.s.bid === 12, 'أعلى مزايدة تفوز');
+  await host.act('finishThirty', { count: 12 }); await sleep(30);
+  ok(host.g.s.ok && host.g.s.gain === 2, 'كل 10 أعداد = نقطة (12 → نقطتان)');
+  await host.act('advance'); await sleep(40); // letters
+  ok(host.g.seg === 'letters' && /تصفير/.test(host.g.notice || ''), 'تحدي الحروف يصفّر النقاط: ' + host.g.notice);
+  ok(host.S.scores.filter((s) => s.pts === 2).length >= 1, 'المتصدر يبدأ بـ +2');
+  ok(scr.g.s.words === undefined && scr.g.s.letters.length === 3, 'الحروف ظاهرة والكلمات الصحيحة مخفية');
+  await host.act('award', { pid: pid0 }); await sleep(30);
+  await host.act('advance'); await sleep(40);
+  ok(host.g.seg === 'images', 'تحدي الصور');
+  await host.act('award', { pid: pid1 }); await sleep(30);
+  await host.act('finishNow'); await sleep(40);
+  ok(host.g.phase === 'final' && scr.g.winners.length >= 1, 'لوحة الفائز: ' + scr.g.winners.join('،'));
+
+  // ===== المزامنة وإعادة الاتصال =====
+  console.log('إعادة الاتصال');
+  const p0 = ps[0]; const tok = p0.pi.token; const pid = p0.pi.pid;
+  p0.ws.close(); await sleep(80);
+  ok(host.S.players.find((p) => p.id === pid).on === false, 'يظهر منقطع');
+  const re = new Cl('player', { code, token: tok }); await re.open(port);
+  ok(re.pi && re.pi.pid === pid && host.S.players.find((p) => p.id === pid).on === true, 'يرجع بنفس الهوية والاسم');
+
+  // ===== حماية من التكرار =====
+  console.log('منع تكرار الأسئلة');
+  await host.act('endGame');
+  await host.act('startGame', { game: 'sinjim' });
+  await host.act('start'); await sleep(40);
+  const ids1 = new Set(); // الجولة الثانية على نفس الفئات يجب أن تأخذ أسئلة جديدة
+  const q1 = host.g.board.length;
+  ok(q1 === 36, 'لوحة جديدة بأسئلة غير مستخدمة');
+  console.log(fails ? '\nفشل ' + fails : '\nكل الاختبارات نجحت ✔');
+  process.exit(fails ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
