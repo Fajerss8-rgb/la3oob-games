@@ -47,7 +47,7 @@ function build() {
   const idx = (k, arr) => (arr || []).map((x, i) => ({ ...x, id: `f${k}:${i}` }));
   out.fawazeer = {
     qa: idx('qa', f.qa), mind: idx('mind', f.mind), five: idx('five', f.five),
-    thirty: idx('thirty', f.thirty), letters: idx('letters', f.letters), images: idx('images', f.images),
+    thirty: idx('thirty', f.thirty), letters: idx('letters', f.letters), lwords: (f.lwords || []).map((w, i) => ({ id: 'flw:' + i, w })), images: idx('images', f.images),
   };
   return out;
 }

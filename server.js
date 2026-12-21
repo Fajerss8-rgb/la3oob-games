@@ -199,7 +199,35 @@ function onBell(ws) {
   const p = room.players.get(c.pid);
   if (!p || room.bell.order.some((o) => o.pid === p.id)) return;
   room.bell.order.push({ pid: p.id, name: p.name, team: p.team, at: Date.now() });
+  const BG = GAMES[room.gtype];
+  if (BG && BG.onBell) { try { BG.onBell(room, p); } catch (e) { console.error('bell hook', e); } }
   push(room);
+}
+
+
+// ---------- الاقتراحات ----------
+const DATA_DIR = path.join(__dirname, 'data');
+const SUG_FILE = path.join(DATA_DIR, 'suggestions.json');
+let suggestions = [];
+try { suggestions = JSON.parse(fs.readFileSync(SUG_FILE, 'utf8')); } catch (e) { suggestions = []; }
+const saveSuggestions = () => { try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(SUG_FILE, JSON.stringify(suggestions)); } catch (e) { console.warn('تعذّر حفظ الاقتراحات:', e.message); } };
+const sugHits = new Map();
+const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+const escH = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function readBody(req, max = 4096) {
+  return new Promise((resolve, reject) => {
+    let b = '';
+    req.on('data', (d) => { b += d; if (b.length > max) { reject(new Error('big')); req.destroy(); } });
+    req.on('end', () => resolve(b));
+    req.on('error', reject);
+  });
+}
+const devKeyOk = (k) => !!process.env.DEV_KEY && typeof k === 'string' && k.length === process.env.DEV_KEY.length && require('crypto').timingSafeEqual(Buffer.from(k), Buffer.from(process.env.DEV_KEY));
+function devPage(key) {
+  const rows = suggestions.slice().reverse().map((x) => `<div class="s"><div class="m"><b>${escH(x.name || 'بدون اسم')}</b> · ${escH(new Date(x.at).toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh' }))}</div><p>${escH(x.text)}</p>
+    <form method="post" action="/dev/del"><input type="hidden" name="key" value="${escH(key)}"><input type="hidden" name="id" value="${x.id}"><button>حذف</button></form></div>`).join('') || '<p class="e">ما فيه اقتراحات بعد.</p>';
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>اقتراحات لعّوب</title>
+<style>body{font-family:system-ui,sans-serif;background:#15111d;color:#f6ecda;margin:0;padding:20px;max-width:720px;margin-inline:auto}h1{color:#ffc43d}.s{background:#1d1829;border:2px solid #3a3150;border-radius:16px;padding:14px;margin:12px 0}.m{opacity:.7;font-size:.85rem}p{white-space:pre-wrap;margin:8px 0;font-size:1.05rem}button{background:#3a3150;color:#f6ecda;border:0;border-radius:10px;padding:6px 14px;font:inherit}.e{opacity:.6}</style></head><body><h1>💡 الاقتراحات (${suggestions.length})</h1>${rows}</body></html>`;
 }
 
 // ---------- HTTP ----------
@@ -212,6 +240,36 @@ const server = http.createServer(async (req, res) => {
       const svg = await QRCode.toString(u.searchParams.get('u') || '', { type: 'svg', margin: 1, color: { dark: '#17131f', light: '#fff8ea' } });
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'max-age=3600' });
       return res.end(svg);
+    } catch (e) { res.writeHead(400); return res.end(); }
+  }
+  if (p === '/api/suggest' && req.method === 'POST') {
+    try {
+      const ip = clientIp(req), now = Date.now();
+      const hits = (sugHits.get(ip) || []).filter((t) => now - t < 3600e3);
+      if (hits.length >= 5) { res.writeHead(429); return res.end(); }
+      const d = JSON.parse(await readBody(req));
+      const text = String(d.text || '').trim().slice(0, 500), name = String(d.name || '').trim().slice(0, 30);
+      if (text.length < 3) { res.writeHead(400); return res.end(); }
+      hits.push(now); sugHits.set(ip, hits);
+      suggestions.push({ id: now.toString(36) + Math.random().toString(36).slice(2, 6), at: now, name, text });
+      if (suggestions.length > 1000) suggestions.shift();
+      saveSuggestions();
+      res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"ok":true}');
+    } catch (e) { res.writeHead(400); return res.end(); }
+  }
+  if (p === '/dev' && req.method === 'GET') {
+    const key = u.searchParams.get('key') || '';
+    if (!process.env.DEV_KEY) { res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('ضع DEV_KEY في إعدادات الاستضافة (Environment) لتفعيل هذه الصفحة'); }
+    if (!devKeyOk(key)) { res.writeHead(404); return res.end('404'); }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(devPage(key));
+  }
+  if (p === '/dev/del' && req.method === 'POST') {
+    try {
+      const f = new URLSearchParams(await readBody(req));
+      if (!devKeyOk(f.get('key') || '')) { res.writeHead(404); return res.end('404'); }
+      suggestions = suggestions.filter((x) => x.id !== f.get('id')); saveSuggestions();
+      res.writeHead(303, { Location: '/dev?key=' + encodeURIComponent(f.get('key')) }); return res.end();
     } catch (e) { res.writeHead(400); return res.end(); }
   }
   if (p === '/health') { res.writeHead(200); return res.end('ok'); }

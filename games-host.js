@@ -79,8 +79,8 @@ R.host.mafia = (v) => {
     const n = online().length;
     return ghead('', false) + `<div class="panel">
       ${frow('عدد المافيا', sel('mafia', v.cfg.mafia, [[0, 'تلقائي (' + v.autoMafia + ')'], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5]]))}
-      ${frow('وقت الليل', sel('night', v.cfg.night, SECS([30, 45, 60, 90, 120])))}
-      ${frow('وقت النقاش', sel('discuss', v.cfg.discuss, SECS([60, 120, 180, 300, 480])))}
+      ${frow('وقت الليل', sel('night', v.cfg.night, [[0, 'غير محدود ♾️ (تنهيه أنت)'], ...SECS([30, 45, 60, 90, 120])]))}
+      ${frow('وقت النقاش', sel('discuss', v.cfg.discuss, [[0, 'غير محدود ♾️ (تنهيه أنت)'], ...SECS([60, 120, 180, 300, 480])]))}
       ${chk('joker', v.cfg.joker, 'الجوكر (يفوز إذا صوّتوا عليه)')}${chk('bomber', v.cfg.bomber, 'الانتحاري (يأخذ معه لاعباً)')}
       ${n <= 10 && v.cfg.joker && v.cfg.bomber ? '<small class="warn">الجمع بين الجوكر والانتحاري يحتاج أكثر من ١٠ لاعبين، سيُلغى الانتحاري.</small>' : ''}
       <small>الأدوار الإجبارية: مافيا، مواطن، طبيب، محقق. أول ليلتين التصويت اختياري.</small></div>

@@ -233,20 +233,45 @@ const LOCAL = {
 };
 
 /* ===== الواجهة الرئيسية ===== */
+function gameCardRO(g) {
+  return `<div class="gcard card ${g.cls} ro"><div class="gtxt"><h3>${g.name}</h3><p>${g.desc}</p><div class="tags">${g.tags.map((t) => chip(t)).join('')}</div></div><div class="gic">${IC[g.ic]}</div></div>`;
+}
 function renderLanding() {
   const em = ['🎭','🕵️','🔔','🏆','🎲','🤫','🎬','🧠','⭐','🎯','🃏','👑'];
   const floaters = em.map((e, i) => `<i style="left:${(i * 83 + 7) % 100}%;animation-delay:${-(i * 1.7) % 14}s;animation-duration:${12 + (i * 3) % 9}s;font-size:${1.6 + (i % 4) * .5}rem">${e}</i>`).join('');
-  const games = [['برا السالفة','y'],['توب ١٠','t'],['المافيا','d'],['قول بس لا تقول','p'],['ولا كلمة','o'],['سين جيم','k'],['فوازير','b']];
   $('#app').innerHTML = `<main class="land"><div class="floaters">${floaters}</div>
-  <div class="hero"><div class="logo xl">لعّوب</div><p class="tag">ألعاب جماعية تلعبونها مع بعض، كل واحد من جواله</p></div>
-  <div class="chips">${games.map(g => `<span class="chip ${g[1]}">${g[0]}</span>`).join('')}</div>
+  <div class="hero"><img class="brandimg" src="/icon.svg" alt=""><div class="logo xl">لعّوب</div><p class="tag">ألعاب جماعية تلعبونها مع بعض، كل واحد من جواله</p></div>
   <p class="ask">وش تبي تسوي؟</p>
   <div class="roles">
     <a class="rolecard y" href="/host"><span class="ic">🎙️</span><b>أنا مضيف</b><small>أنشئ غرفة وأدير اللعب</small><span class="go">←</span></a>
     <a class="rolecard t" href="/?play=1"><span class="ic">📱</span><b>أنا لاعب</b><small>ادخل برمز الغرفة</small><span class="go">←</span></a>
   </div>
-  <p class="foot">شاشة العرض؟ افتح <b>رابط الشاشة</b> من صفحة المضيف أو امسح الـQR</p></main>`;
+  <section class="gal"><h2 class="sec">الألعاب</h2><div class="gcards">${GAMES.map(gameCardRO).join('')}</div></section>
+  <section class="sugg"><h2 class="sec">💡 عندك اقتراح؟</h2>
+    <form id="sgf" autocomplete="off"><textarea id="sgt" maxlength="500" rows="3" placeholder="اقترح لعبة، سؤال، أو أي فكرة تحسّن الموقع…"></textarea>
+    <div class="sgrow"><input id="sgn" maxlength="30" placeholder="اسمك (اختياري)"><button class="btn dark" type="submit">إرسال</button></div><p id="sgm" class="sgm"></p></form></section>
+  <footer class="foot"><p>شاشة العرض؟ افتح <b>رابط الشاشة</b> من صفحة المضيف أو امسح الـQR</p><div class="credit">تطوير فجر · فقرة الفوازير لبو عمر</div></footer></main>`;
 }
+document.addEventListener('submit', async (e) => {
+  if (!e.target || e.target.id !== 'sgf') return;
+  e.preventDefault();
+  const t = $('#sgt').value.trim(), m = $('#sgm');
+  if (t.length < 3) { m.textContent = 'اكتب اقتراحك أول 🙂'; return; }
+  m.textContent = '…';
+  try {
+    const r = await fetch('/api/suggest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t, name: $('#sgn').value.trim() }) });
+    if (r.ok) { $('#sgt').value = ''; m.textContent = 'وصل اقتراحك، شكراً لك 💛'; }
+    else m.textContent = r.status === 429 ? 'أرسلت اقتراحات كثيرة، جرّب بعد شوي' : 'تعذّر الإرسال، حاول مرة ثانية';
+  } catch (_) { m.textContent = 'تعذّر الإرسال، تأكد من الاتصال'; }
+});
+/* الأرقام العربية في خانات الأرقام تتحول تلقائياً لإنجليزية */
+const normDigits = (s) => s.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (!t || t.tagName !== 'INPUT' || !(t.inputMode === 'numeric' || t.hasAttribute('data-num'))) return;
+  const v = normDigits(t.value);
+  if (v !== t.value) { const pos = t.selectionStart; t.value = v; try { t.setSelectionRange(pos, pos); } catch (_) {} }
+}, true);
 
 /* ===== شاشة الدخول ===== */
 function renderJoin(code) {

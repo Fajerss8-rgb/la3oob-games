@@ -78,12 +78,12 @@ R.host.fawazeer = (v) => {
       <div class="panel"><h4>الفقرات (العدد يتحدث تلقائياً حسب المشاركين: ${n})</h4>
       ${v.order.map((o) => `<div class="segrow"><label class="chk"><input type="checkbox" data-chg="cfg" data-key="on" data-p='{"seg":"${o.k}"}' ${o.on ? 'checked' : ''}> ${o.name}</label><span class="pill">${v.counts[o.k]} ${o.k === 'qa' || o.k === 'five' ? 'سؤال' : 'جولة'}</span><small>${v.left[o.k]}/${v.have[o.k]}</small></div>`).join('')}</div>
       <div class="panel"><h4>إعدادات</h4>${setcfg('mindRounds', 'جولات اللي ببالي ببالك', nums(1, 8))}${setcfg('thirtyRounds', 'جولات تحدي الثلاثين', nums(1, 8))}
-      ${setcfg('lettersRounds', 'جولات تحدي الحروف', nums(1, 15))}${setcfg('imagesRounds', 'جولات تحدي الصور', nums(1, 15))}
+      ${setcfg('lettersRounds', 'جولات تحدي الحروف', nums(1, 15))}${setcfg('wordPts', 'نقاط من يجيب الكلمة', nums(0, 10))}${setcfg('imagesRounds', 'جولات تحدي الصور', nums(1, 15))}
       ${setcfg('lead', 'أفضلية المتصدر في الحروف', nums(0, 5))}</div>
       <div class="cta">${B('ابدأ الفوازير ▶', 'begin', null, 'dark big')}</div>`;
   }
   if (ph === 'final') {
-    return ghead('', false) + `<div class="winbox"><div class="small">الفائز الغير متوّج</div><div class="mid">فوازير</div><div class="tiny">مع فجر ورنيم</div>
+    return ghead('', false) + `<div class="winbox"><div class="small">الفائز الغير متوّج</div><div class="mid">فوازير</div><div class="tiny">بو عمر</div>
       <div class="crown">👑</div><div class="wname">${v.winners.map(esc).join(' و ')}</div></div>
       <div class="panel">${v.final.map((s, i) => `<div class="srow"><span>${i + 1}. ${esc(s.name)}</span><b>${s.pts}</b></div>`).join('')}</div>
       <div class="cta">${B('لعبة جديدة بنفس المشاركين', 'restart', null, 'dark big')}</div>`;
@@ -118,24 +118,40 @@ R.host.fawazeer = (v) => {
   if (seg === 'thirty') {
     h += `<div class="qbox"><div class="qt">${esc(s.q)}</div></div>`;
     if (s.step === 'bid') {
-      h += `<div class="panel"><h4>المزايدة (فعّل مزايدة المشارك بكتابة رقمه)</h4>${v.parts.map((p) => `<form class="inl bidrow" data-a="setBid" data-p='{"pid":"${p.id}"}' data-in="n:bid${p.id}"><b>${esc(p.name)}</b><input id="bid${p.id}" type="number" min="0" max="200" inputmode="numeric" data-no-keep="1" placeholder="—"><button class="btn ghost sm">سجّل</button></form>`).join('')}
+      h += `<div class="panel"><h4>المزايدة (فعّل مزايدة المشارك بكتابة رقمه)</h4>${v.parts.map((p) => `<form class="inl bidrow" data-a="setBid" data-p='{"pid":"${p.id}"}' data-in="n:bid${p.id}"><b>${esc(p.name)}</b><input id="bid${p.id}" type="text" data-num inputmode="numeric" pattern="[0-9]*" data-no-keep="1" placeholder="—"><button class="btn ghost sm">سجّل</button></form>`).join('')}
         <div class="chips">${s.bids.map((b) => chip(esc(b.name) + ': ' + b.n)).join('')}</div></div><div class="cta">${B('⏱ ابدأ ٣٠ ثانية', 'startThirty', null, 'dark big')}</div>`;
     } else if (s.step === 'reveal') {
       h += `<div class="panel res"><h3>${s.ok ? '✔ نجح ' + esc(s.bidder) + ' +' + s.gain : '✖ فشل ' + esc(s.bidder)}</h3><p>المزايدة ${s.bid} · العدد ${s.count}</p></div><div class="cta">${B('التالي ▶', 'next', null, 'dark big')}</div>`;
     } else {
       h += `<div class="panel res"><h3>${esc(s.bidder)} زايد على ${s.bid}</h3></div>` + (s.step === 'timer' ? timer(true) : '<div class="panel res">⏰ انتهى الوقت</div>') +
-        `<form class="panel inl" data-a="finishThirty" data-in="count:cnt"><input id="cnt" type="number" min="0" inputmode="numeric" placeholder="كم أجاب صح؟" data-no-keep="1"><button class="btn dark">اعتماد</button></form>`;
+        `<form class="panel inl" data-a="finishThirty" data-in="count:cnt"><input id="cnt" type="text" data-num inputmode="numeric" pattern="[0-9]*" placeholder="كم أجاب صح؟" data-no-keep="1"><button class="btn dark">اعتماد</button></form>`;
     }
   }
-  if (seg === 'letters' || seg === 'images') {
-    if (seg === 'letters') h += `<div class="letters">${s.letters.map((l) => `<span>${esc(l)}</span>`).join('')}</div><div class="panel ans"><div class="lbl">كلمات صحيحة (للهوست)</div><div class="big">${(s.words || []).map(esc).join(' · ')}</div></div>`;
-    else h += `<div class="emojis">${s.e.map((e) => `<span>${e}</span>`).join('<i>+</i>')}</div><div class="panel ans"><div class="lbl">الإجابة (للهوست)</div><div class="big">${esc(s.a)}</div><small>${(s.p || []).map(esc).join(' + ')}</small></div>`;
+  if (seg === 'letters') {
+    h += `<div class="letters slots">${s.slots.map((l, i) => `<span class="${l ? '' : 'q'} ${s.step === 'play' && i === s.ptr ? 'cur' : ''}">${l ? esc(l) : '؟'}</span>`).join('')}</div>
+      <div class="panel ans"><div class="lbl">الكلمة (للهوست فقط)</div><div class="big">${esc(s.word)}</div></div>`;
+    if (s.step === 'play') {
+      const first = S.bell.on && S.bell.order[0] ? S.bell.order[0].name : null;
+      h += `<div class="lhint">اسأل: جوابه بحرف <b>${esc(s.hint)}</b></div>
+        <div class="qbox"><div class="qt">${esc(s.q)}</div></div>
+        <div class="panel ans"><div class="lbl">الإجابة</div><div class="big">${esc(s.a)}</div></div>
+        ${timer(true)}${s.timeUp ? '<div class="panel res"><h3>⏰ انتهت العشر ثواني</h3></div>' : ''}
+        <div class="panel"><h4>من جاوب صح؟ (+${v.cfg.letterPts}) ${first ? `<small>🔔 الأول: ${esc(first)}</small>` : ''}</h4><div class="chips">${v.parts.map((p) => B(esc(p.name), 'award', { pid: p.id }, 'ok sm ' + (first === p.name ? 'hl' : ''))).join('')}</div>
+        <div class="rowbtns">${B('ما أحد جاوب — غيّر السؤال', 'noOne', null, 'ghost sm')}${S.bell.on ? B('🔔 إعادة الجرس', 'bellCtl', { op: 'reset' }, 'ghost sm') : B('🔔 تفعيل الجرس (١٠ ثواني)', 'bellCtl', { op: 'on' }, 'ghost sm')}</div></div>
+        <div class="panel"><h4>قال الكلمة صح؟ (+${v.cfg.wordPts} وتنتهي الجولة)</h4><div class="chips">${v.parts.map((p) => B(esc(p.name), 'formWord', { pid: p.id }, 'ghost sm')).join('')}</div></div>`;
+    } else if (s.step === 'reveal') {
+      h += `<div class="panel res"><h3>الكلمة: ${esc(s.word)}</h3><p>${s.formedName ? '🏆 ' + esc(s.formedName) + ' +' + s.bonus : ''}</p></div><div class="cta">${B('التالي ▶', 'next', null, 'dark big')}</div>`;
+    }
+    if (s.log.length) h += `<div class="panel"><h4>الإجابات الصحيحة</h4>${s.log.slice().reverse().map((x) => `<div class="srow"><span>${esc(x.l)} — ${esc(x.a)}</span><b>${esc(x.who)} +${x.gain}</b></div>`).join('')}</div>`;
+  }
+  if (seg === 'images') {
+    h += `<div class="emojis">${s.e.map((e) => `<span>${e}</span>`).join('<i>+</i>')}</div><div class="panel ans"><div class="lbl">الإجابة (للهوست)</div><div class="big">${esc(s.a)}</div><small>${(s.p || []).map(esc).join(' + ')}</small></div>`;
     if (s.step === 'play') {
       const first = S.bell.on && S.bell.order[0] ? S.bell.order[0].name : null;
       h += `<div class="panel"><h4>من جاوب صح؟ ${first ? `<small>🔔 الأول: ${esc(first)}</small>` : ''}</h4><div class="chips">${v.parts.map((p) => B(esc(p.name), 'award', { pid: p.id }, 'ok sm ' + (first === p.name ? 'hl' : ''))).join('')}</div>
         <div class="rowbtns">${B('ما أحد جاوب', 'noOne', null, 'ghost sm')}${S.bell.on ? B('🔔 إعادة الجرس', 'bellCtl', { op: 'reset' }, 'ghost sm') : B('🔔 تفعيل الجرس', 'bellCtl', { op: 'on' }, 'ghost sm')}</div></div>`;
     } else {
-      h += `<div class="panel res"><h3>${s.awardName ? '✔ ' + esc(s.awardName) + ' +' + s.gain : 'ما أحد جاوب'}</h3>${seg === 'images' ? `<p>الإجابة: <b>${esc(s.a)}</b></p>` : `<p>${(s.words || []).map(esc).join(' · ')}</p>`}</div><div class="cta">${B('التالي ▶', 'next', null, 'dark big')}</div>`;
+      h += `<div class="panel res"><h3>${s.awardName ? '✔ ' + esc(s.awardName) + ' +' + s.gain : 'ما أحد جاوب'}</h3><p>الإجابة: <b>${esc(s.a)}</b></p></div><div class="cta">${B('التالي ▶', 'next', null, 'dark big')}</div>`;
     }
   }
   h += `<div class="rowbtns sm">${B('تخطي الفقرة', 'advance', null, 'ghost sm', 'data-confirm="تخطي بقية هذه الفقرة؟"')}${B('إنهاء وعرض النتيجة', 'finishNow', null, 'ghost sm', 'data-confirm="إنهاء اللعبة وعرض الفائز؟"')}</div>`;

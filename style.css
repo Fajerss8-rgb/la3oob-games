@@ -254,3 +254,34 @@ form.inl,.inl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.inl input{
 .foot{font-size:.85rem;opacity:.6;margin:6px 0 0;animation:fade 1s 1.3s both}
 @media(max-width:480px){.roles{grid-template-columns:1fr}.rolecard{flex-direction:row;align-items:center;gap:14px;padding:18px}.rolecard .ic{font-size:2.4rem}.rolecard small{display:none}.rolecard b{font-size:1.4rem}}
 @media(prefers-reduced-motion:reduce){.land *,.land::before{animation:none!important}}
+
+.lhint{text-align:center;font-family:var(--h);font-weight:800;font-size:1.5rem;margin:10px 0}.lhint b{display:inline-grid;place-items:center;min-width:2.2em;height:2.2em;padding:0 .3em;background:var(--t);color:var(--ink);border:3px solid var(--ink);border-radius:14px;margin:0 6px;font-size:1.5em;box-shadow:3px 4px 0 var(--cream)}.lhint small{display:block;font-size:.8rem;opacity:.7;font-family:var(--f);font-weight:400}
+.lhint.tv{font-size:clamp(2rem,4.5vw,4rem)}
+.lastans{text-align:center;opacity:.8;margin-top:14px;font-size:clamp(1rem,1.8vw,1.6rem)}
+.letters.tv,.lhint.tv,.qbox.tv,.emojis.tv{min-height:0;padding:0}
+.letters.tv{flex-direction:row;flex-wrap:nowrap;direction:rtl}
+.lhint.tv{display:block}
+.letters.tv span{width:clamp(90px,15vh,180px);height:clamp(100px,19vh,210px);font-size:clamp(3rem,11vh,9rem)}
+.lhint.tv{font-size:clamp(1.4rem,3.4vw,3rem);margin:0}.lhint.tv b{font-size:1.1em;min-width:1.8em;height:1.8em;box-shadow:2px 3px 0 var(--cream)}
+
+.letters.slots span.q{background:#3a3150;color:var(--cream);opacity:.85}
+.letters.slots span.cur{background:var(--t);animation:curp 1.2s ease-in-out infinite}
+@keyframes curp{50%{transform:translateY(-6px) scale(1.04)}}
+/* ===== الواجهة الرئيسية: معرض الألعاب والاقتراحات ===== */
+.land{justify-content:flex-start;padding-top:36px;padding-bottom:40px;gap:22px}
+.hero{display:flex;flex-direction:column;align-items:center}
+.brandimg{width:clamp(64px,12vw,104px);height:auto;border-radius:22px;margin-bottom:6px;filter:drop-shadow(0 6px 0 #0006)}
+.gal,.sugg{width:100%;max-width:1060px;text-align:start}
+.gal .sec,.sugg .sec{text-align:center;margin:10px 0 14px}
+.gcard.ro{cursor:default;position:relative}.gcard.ro:hover,.gcard.ro:active{transform:none}
+.sugg form{background:#1d1829;border:2px solid #3a3150;border-radius:22px;padding:16px}
+.sugg textarea{width:100%;resize:vertical;min-height:84px;border-radius:14px;border:2px solid #3a3150;background:#15111d;color:var(--cream);padding:12px;font:inherit;font-size:1rem}
+.sgrow{display:flex;gap:10px;margin-top:10px}.sgrow input{flex:1;min-width:0}
+.sgm{min-height:1.4em;margin:8px 0 0;text-align:center;opacity:.85}
+.foot{text-align:center}.credit{margin-top:10px;font-family:var(--h);font-weight:800;opacity:.75;font-size:.95rem}
+/* رأس الشاشة: الشعار والاسم فوق واسم اللعبة تحتهما */
+.tvhead{align-items:flex-start}
+.tvbrand{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:.15em}
+.brandrow{display:flex;align-items:center;gap:.5em}.tvhead .brandimg{width:2.2em;margin:0;border-radius:.5em;filter:none}
+.tvhead .tvbrand h1{flex:none;font-size:2.2em;line-height:1.1}
+.tvhead .logo{font-size:1.5em}

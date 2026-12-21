@@ -1,5 +1,5 @@
 /* شاشة البث: لا تعرض أي معلومة سرية */
-const tvHead = (extra = '') => `<div class="tvhead"><div class="logo sm">لعّوب</div><h1>${gmeta(S.gtype).name}</h1><div class="tvr">${extra}<span class="pill">غرفة ${S.code}</span></div></div>`;
+const tvHead = (extra = '') => `<div class="tvhead"><div class="tvbrand"><div class="brandrow"><img class="brandimg" src="/icon.svg" alt=""><div class="logo">لعّوب</div></div><h1>${gmeta(S.gtype).name}</h1></div><div class="tvr">${extra}<span class="pill">غرفة ${S.code}</span></div></div>`;
 const wait = (t) => `<div class="tvmsg"><div class="dots">…</div><h2>${t}</h2></div>`;
 
 R.screen.outsider = (v) => {
@@ -89,7 +89,7 @@ R.screen.fawazeer = (v) => {
   const ph = v.phase;
   if (ph === 'setup') return tvHead() + `<div class="tvbody">${wait('الهوست يجهّز المشاركين…')}<div class="chips tvchips">${v.parts.map((p) => `<span class="pl big on">${esc(p.name)}</span>`).join('')}</div></div>`;
   if (ph === 'final') {
-    return `<div class="tvbody winscreen"><div class="winbox tv"><div class="small">الفائز الغير متوّج</div><div class="mid">فوازير</div><div class="tiny">مع فجر ورنيم</div><div class="crown">👑</div><div class="wname">${v.winners.map(esc).join(' و ')}</div></div></div>`;
+    return `<div class="tvbody winscreen"><div class="winbox tv"><div class="small">الفائز الغير متوّج</div><div class="mid">فوازير</div><div class="tiny">بو عمر</div><div class="crown">👑</div><div class="wname">${v.winners.map(esc).join(' و ')}</div></div></div>`;
   }
   const s = v.s;
   let b = '';
@@ -111,8 +111,13 @@ R.screen.fawazeer = (v) => {
     if (s.step === 'reveal') b += `<h2 class="tvbig">${s.ok ? '✔ نجح! +' + s.gain : '✖ ما كمّل'} (${s.count})</h2>`;
   }
   if (seg === 'letters') {
-    b += `<div class="letters tv">${s.letters.map((l) => `<span>${esc(l)}</span>`).join('')}</div><p class="tvhint">كوّنوا كلمة من هذي الحروف الثلاثة</p>`;
-    if (s.step === 'reveal') b += `<div class="card ${s.awardName ? 't' : 'k'} tvres"><h2>${s.awardName ? '✔ ' + esc(s.awardName) + ' +' + s.gain : 'ما أحد جاوب'}</h2><p>${(s.words || []).map(esc).join(' · ')}</p></div>`;
+    b += `<div class="letters tv slots">${s.slots.map((l, i) => `<span class="${l ? '' : 'q'} ${s.step === 'play' && i === s.ptr ? 'cur' : ''}">${l ? esc(l) : '؟'}</span>`).join('')}</div>`;
+    if (s.step === 'play') {
+      b += `<div class="lhint tv">سؤال جوابه بحرف <b>${esc(s.hint)}</b></div><div class="qbox tv"><div class="qt">${esc(s.q)}</div></div>` + timer(true) + (s.timeUp ? '<h2 class="tvbig">⏰ انتهى الوقت</h2>' : '');
+      const last = s.log[s.log.length - 1];
+      if (last) b += `<div class="lastans">آخر إجابة صحيحة (${esc(last.l)}): <b>${esc(last.a)}</b> — ✔ ${esc(last.who)} +${last.gain}</div>`;
+    }
+    if (s.step === 'reveal') b += `<div class="card t tvres"><div class="lbl">الكلمة</div><div class="tvbig">${esc(s.word)}</div><h2>${s.formedName ? '🏆 ' + esc(s.formedName) + ' +' + s.bonus : ''}</h2></div>`;
   }
   if (seg === 'images') {
     b += `<div class="emojis tv">${s.e.map((e) => `<span>${e}</span>`).join('<i>+</i>')}</div><p class="tvhint">ترجم كل صورة لكلمة ثم ادمجوها</p>`;

@@ -51,7 +51,8 @@ function beginNight(room, g) {
   g.night++;
   g.nact = { mafia: {}, doctor: null, detective: null, bombed: null };
   g.nres = null; g.phase = 'night'; g.stamp++;
-  U.setTimer(room, g.cfg.night, (r, gg) => { if (gg.phase === 'night') resolveNight(r, gg); });
+  if (g.cfg.night > 0) U.setTimer(room, g.cfg.night, (r, gg) => { if (gg.phase === 'night') resolveNight(r, gg); });
+  else U.clearTimer(room);
 }
 
 function actorsDone(g) {
@@ -132,8 +133,8 @@ G.act = (room, c, m) => {
         if (m.mafia != null) g.cfg.mafia = Math.max(0, Math.min(8, +m.mafia));
         if (m.joker != null) g.cfg.joker = !!m.joker;
         if (m.bomber != null) g.cfg.bomber = !!m.bomber;
-        if (m.night) g.cfg.night = Math.max(15, Math.min(300, +m.night));
-        if (m.discuss) g.cfg.discuss = Math.max(30, Math.min(900, +m.discuss));
+        if (m.night != null) g.cfg.night = +m.night === 0 ? 0 : Math.max(15, Math.min(300, +m.night));
+        if (m.discuss != null) g.cfg.discuss = +m.discuss === 0 ? 0 : Math.max(30, Math.min(900, +m.discuss));
         return;
       case 'start':
         if (g.phase === 'setup' || g.phase === 'over') start(room, g);
@@ -147,7 +148,7 @@ G.act = (room, c, m) => {
         return;
       case 'endNight': resolveNight(room, g); return;
       case 'toDay':
-        if (g.phase === 'dawn') { g.day++; g.phase = 'day'; g.stamp++; U.setTimer(room, g.cfg.discuss, () => {}); }
+        if (g.phase === 'dawn') { g.day++; g.phase = 'day'; g.stamp++; if (g.cfg.discuss > 0) U.setTimer(room, g.cfg.discuss, () => {}); else U.clearTimer(room); }
         return;
       case 'openVote':
         if (g.phase === 'day') { U.clearTimer(room); g.dv = {}; g.tally = null; g.phase = 'vote'; g.stamp++; }
