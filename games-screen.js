@@ -131,9 +131,24 @@ R.screen.wavelength = (v) => {
   if (ph === 'setup') return tvHead() + `<div class="tvbody">${wait('الهوست يجهّز الفرق…')}</div>`;
   let b = wvScore(v);
   if (ph === 'over') return tvHead() + `<div class="tvbody">${b}<h2 class="tvbig">🏆 فاز ${esc(v.teams[v.winner])}</h2></div>`;
-  b += `<div class="tvbig">المرشد: <b>${esc(v.hinter || '')}</b> · ${esc(v.teamName)}</div><div class="dialtv">${dialSVG({ ...v, locked: ph !== 'clue' })}</div>`;
+  b += `<div class="tvbig">المرشد: <b>${esc(v.hinter || '')}</b> · ${esc(v.teamName)}</div>${v.clue ? `<div class="wvclue xl">💬 ${esc(v.clue)}</div>` : '<div class="wvclue xl none">المرشد يكتب التلميح…</div>'}<div class="dialtv">${dialSVG({ ...v, locked: ph !== 'clue' })}</div>`;
   if (ph === 'clue') b += '<h2>فريق المرشد يحرّك المؤشر…</h2>';
   if (ph === 'guess') b += `<h2>🔒 تم التثبيت — الفريق الثاني: الهدف يمين أو يسار؟</h2>`;
   if (ph === 'reveal') b += `<h2 class="tvbig">${v.res.pts ? '🎯 +' + v.res.pts + ' لـ' + esc(v.teamName) : 'ما أصابوا الهدف'}${v.res.bonus ? ' · +1 للفريق الثاني' : ''}</h2>`;
   return tvHead(chip('الدور ' + (v.turn + 1))) + `<div class="tvbody">${b}</div>`;
+};
+
+R.screen.atrash = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') return tvHead() + `<div class="tvbody">${wait('الهوست يجهّز اللعبة…')}</div>`;
+  if (ph === 'over') return tvHead() + `<div class="tvbody"><h2 class="tvbig">انتهت اللعبة 🏁</h2>${S.scores ? `<div class="rtab tv">${sortedScores().map((s, i) => `<div class="rrow"><span>${i + 1}. ${esc(s.name)}</span><b>${s.pts}</b></div>`).join('')}</div>` : ''}</div>`;
+  let b;
+  if (ph === 'answer') b = `<h2 class="tvbig">كل واحد يجاوب سؤاله من جواله 🤫</h2><div class="tvbig"><b>${v.answered}</b> / ${v.n}</div>`;
+  else {
+    b = `<div class="atq xl">${esc(v.q)}</div>${atAns(v, true)}`;
+    if (ph === 'reveal') b += '<h2>مين فيهم جاوب سؤال ثاني؟ 👀</h2>';
+    if (ph === 'vote') b += `<h2>صوّتوا على الأطرش (${v.voted}/${v.n})</h2>`;
+    if (ph === 'result') b += `<h2 class="tvbig">${v.res.caught ? '🎯 انكشف الأطرش: ' : '🙉 ما انكشف: '}<b>${esc(v.res.oddName)}</b></h2><div class="atq xl">سؤاله: ${esc(v.oddQ)}</div><p>${v.res.gains.map((g) => esc(g.name) + ' +' + g.d).join(' · ')}</p>`;
+  }
+  return tvHead(chip('جولة ' + v.round + '/' + v.rounds)) + `<div class="tvbody">${b}</div>`;
 };

@@ -13,6 +13,7 @@ const GAMES = {
   mafia: require('./games/mafia'),
   taboo: require('./games/taboo'),
   wavelength: require('./games/wavelength'),
+  atrash: require('./games/atrash'),
   charades: require('./games/charades'),
   sinjim: require('./games/sinjim'),
   fawazeer: require('./games/fawazeer'),
@@ -192,6 +193,17 @@ function onAct(ws, m) {
   push(room);
 }
 
+function onLeave(ws) {
+  const c = ws.meta;
+  if (!c || !c.room || c.role !== 'player' || !c.pid) return;
+  const room = c.room;
+  room.players.delete(c.pid);
+  if (room.game && room.game.scores) room.game.scores = room.game.scores.filter((s) => s.id !== c.pid);
+  room.clients.delete(ws);
+  ws.meta = null;
+  push(room);
+}
+
 function onBell(ws) {
   const c = ws.meta;
   if (!c || !c.room || c.role !== 'player') return;
@@ -296,6 +308,7 @@ wss.on('connection', (ws) => {
     if (m.t === 'hello') return onHello(ws, m);
     if (m.t === 'bell') return onBell(ws);
     if (m.t === 'act') return onAct(ws, m);
+    if (m.t === 'leave') return onLeave(ws);
   });
   ws.on('close', () => {
     const c = ws.meta;

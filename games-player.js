@@ -119,21 +119,39 @@ R.player.wavelength = (v) => {
   if (ph === 'setup') return pmsg('انتظر الهوست يبدأ…');
   let h = `<div class="chips">${chip(esc(v.teamName), tcls(v.team))}${chip('المرشد: ' + esc(v.hinter || ''))}${chip(v.pts[0] + ' : ' + v.pts[1])}</div>`;
   if (ph === 'over') return h + pmsg('🏆 فاز ' + esc(v.teams[v.winner]), '', 'y');
+  const clueBox = v.clue ? `<div class="wvclue">💬 ${esc(v.clue)}</div>` : '<div class="wvclue none">المرشد يكتب التلميح…</div>';
   if (v.isHinter && (ph === 'clue' || ph === 'guess')) {
-    return h + dialSVG(v) + pmsg('أنت المرشد 🤫', 'الهدف هو المنطقة الملونة. أعطِ فريقك تلميح قصير بصوتك (كلمة إلى ٣) بدون ذكر أرقام أو يمين/يسار', 'o') + (ph === 'clue' ? '' : '<small>المؤشر ثُبّت</small>');
+    return h + dialSVG(v) + `<div class="card o psecret"><h3>أنت المرشد 🤫</h3><p>الهدف هو المنطقة الملونة. اكتب لفريقك تلميح قصير (كلمة إلى ٣) بدون أرقام أو يمين/يسار</p>
+      <input id="wvc" maxlength="60" placeholder="اكتب التلميح" value="${esc(v.clue || '')}" autocomplete="off"><button class="btn dark big" data-a="clue" data-in="text:wvc">إرسال التلميح</button>${v.clue ? '<p>✔ وصل التلميح: <b>' + esc(v.clue) + '</b></p>' : ''}</div>` + (ph === 'guess' ? '<small>المؤشر ثُبّت</small>' : '');
   }
   if (ph === 'clue') {
-    h += dialSVG({ ...v, goal: undefined });
-    if (v.canMove) h += `<div class="actbtns">${B('◀ ◀', 'move', { d: -8 }, 'ghost big')}${B('◀', 'move', { d: -2 }, 'ghost big')}${B('▶', 'move', { d: 2 }, 'ghost big')}${B('▶ ▶', 'move', { d: 8 }, 'ghost big')}</div><div class="cta">${B('🔒 تثبيت', 'lock', null, 'dark big')}</div>`;
-    else h += pmsg(v.myTeam === v.team ? 'فريقك يحرّك المؤشر' : 'فريق المرشد يختار…', 'استمع للتلميح', 'p');
+    h += clueBox + dialSVG({ ...v, goal: undefined }, { drag: v.canMove });
+    if (v.canMove) h += `<small>اسحب المؤشر بإصبعك على القوس حسب التلميح</small><div class="cta">${B('🔒 تثبيت', 'lock', null, 'dark big')}</div>`;
+    else h += pmsg(v.myTeam === v.team ? 'فريقك يحرّك المؤشر' : 'فريق المرشد يختار…', 'اقرأ التلميح', 'p');
     return h;
   }
   if (ph === 'guess') {
-    h += dialSVG({ ...v, goal: undefined, locked: true });
+    h += clueBox + dialSVG({ ...v, goal: undefined, locked: true });
     if (v.canGuess) h += `<div class="panel"><h4>الهدف يمين أو يسار المؤشر؟ ${v.guess ? chip(v.guess === 'R' ? 'يمين ▶' : '◀ يسار') : ''}</h4></div><div class="actbtns">${B('◀ يسار', 'guess', { side: 'L' }, 'ghost big')}${B('يمين ▶', 'guess', { side: 'R' }, 'ghost big')}</div>`;
     else h += pmsg('تم التثبيت 🔒', 'الفريق الثاني يخمّن الاتجاه', 'p');
     return h;
   }
   const r = v.res;
-  return h + dialSVG({ ...v, locked: true }) + pmsg(r.pts ? '+' + r.pts + ' نقاط!' : 'ما أصابوا الهدف', r.bonus ? 'والفريق الثاني أصاب الاتجاه (+1)' : '', r.pts ? 't' : 'k');
+  return h + clueBox + dialSVG({ ...v, locked: true }) + pmsg(r.pts ? '+' + r.pts + ' نقاط!' : 'ما أصابوا الهدف', r.bonus ? 'والفريق الثاني أصاب الاتجاه (+1)' : '', r.pts ? 't' : 'k');
+};
+
+R.player.atrash = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') return pmsg('انتظر الهوست يبدأ…');
+  if (ph === 'over') return pmsg('انتهت اللعبة 🏁', 'تابع الشاشة للنتيجة', 'y');
+  if (!v.inGame) return pmsg('انتظر الجولة الجاية', 'دخلت واللعبة شغالة');
+  let h = `<div class="chips">${chip('جولة ' + v.round + '/' + v.rounds)}</div>`;
+  const opts = (act, key) => `<div class="atopts">${v.options.map((o) => `<button class="${key === o.name ? 'sel' : ''}" data-a="${act}" data-p='{"target":"${o.id}"}'>${esc(o.name)}</button>`).join('')}</div>`;
+  if (ph === 'answer') {
+    return h + `<div class="atq">${esc(v.myQ)}</div><small>اختر اسم واحد من اللاعبين (سرّي)</small>${opts('answer', v.myAns)}${v.myAns ? `<p>✔ اخترت: ${esc(v.myAns)}. تقدر تغيّر قبل الكشف.</p>` : ''}`;
+  }
+  h += `<div class="atq">${esc(v.q || '')}</div>${atAns(v)}`;
+  if (ph === 'reveal') return h + pmsg('اقرأوا الإجابات 👀', 'مين فيهم جاوب سؤال ثاني؟', 'p');
+  if (ph === 'vote') return h + `<small>مين تتوقع الأطرش؟</small>${opts('vote', v.myVote)}${v.myVote ? `<p>✔ صوّتت لـ ${esc(v.myVote)}</p>` : ''}`;
+  return h + pmsg(v.res.caught ? '🎯 انكشف الأطرش: ' + esc(v.res.oddName) : '🙉 ما انكشف: ' + esc(v.res.oddName), 'سؤاله كان: ' + esc(v.oddQ) + (v.wasMe ? ' (أنت الأطرش!)' : ''), v.res.caught ? 't' : 'o');
 };

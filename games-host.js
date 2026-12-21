@@ -191,12 +191,13 @@ function dialSVG(v, o = {}) {
   if (v.goal != null) z = wedge(v.goal, 14, '#ffd98a') + wedge(v.goal, 9, '#ff9f43') + wedge(v.goal, 4, '#e0483a');
   const pp = pt(v.pos, R + 6);
   const hide = o.lock ? `<circle cx="${cx}" cy="${cy}" r="0"/>` : '';
-  return `<svg class="dial" viewBox="0 0 400 215" dir="ltr"><path d="M${cx - R} ${cy}A${R} ${R} 0 0 1 ${cx + R} ${cy}Z" fill="#f6ecda" stroke="#1a1625" stroke-width="6"/>${z}
+  return `<svg class="dial${o.drag ? ' drag' : ''}" ${o.drag ? 'data-drag="1"' : ''} viewBox="0 0 400 215" dir="ltr"><path d="M${cx - R} ${cy}A${R} ${R} 0 0 1 ${cx + R} ${cy}Z" fill="#f6ecda" stroke="#1a1625" stroke-width="6"/>${z}
     <path d="M${cx - R} ${cy}A${R} ${R} 0 0 1 ${cx + R} ${cy}Z" fill="none" stroke="#1a1625" stroke-width="6"/>
-    <line x1="${cx}" y1="${cy}" x2="${pp[0]}" y2="${pp[1]}" stroke="${v.locked ? '#7b5cff' : '#1a1625'}" stroke-width="9" stroke-linecap="round"/>
+    <line class="ptr" x1="${cx}" y1="${cy}" x2="${pp[0]}" y2="${pp[1]}" stroke="${v.locked ? '#7b5cff' : '#1a1625'}" stroke-width="9" stroke-linecap="round"/>
     <circle cx="${cx}" cy="${cy}" r="14" fill="#1a1625"/>${hide}
   </svg><div class="dends" dir="ltr"><span>${esc((v.ends || [])[0] || '')}</span><span>${esc((v.ends || [])[1] || '')}</span></div>`;
 }
+const wvClue = (v) => v.clue ? `<div class="wvclue">💬 ${esc(v.clue)}</div>` : '<div class="wvclue none">المرشد يكتب التلميح…</div>';
 const wvScore = (v) => `<div class="wvscore">${[0, 1].map((i) => `<div class="card ${tcls(i)} ${v.team === i && v.phase !== 'setup' && v.phase !== 'over' ? 'turn' : ''}"><span>${esc(v.teams[i])}</span><b>${v.pts[i]}</b></div>`).join('')}<small>الهدف: ${v.cfg.target}</small></div>`;
 R.host.wavelength = (v) => {
   const ph = v.phase;
@@ -207,16 +208,64 @@ R.host.wavelength = (v) => {
   let h = ghead(chip('الدور ' + (v.turn + 1)) + chip(esc(v.teamName), tcls(v.team))) + wvScore(v);
   if (ph === 'over') return h + `<div class="panel res"><h3>🏆 فاز ${esc(v.teams[v.winner])}</h3></div><div class="cta">${B('لعبة جديدة', 'again', null, 'dark big')}</div>`;
   if (ph === 'clue') {
-    h += `<div class="panel res"><h3>المرشد: ${esc(v.hinter)}</h3><div class="chips">${(v.candidates || []).map((c) => `<button class="pl on ${c.id === v.hinterId ? 'sel' : ''}" data-a="pick" data-p='{"pid":"${c.id}"}'>${esc(c.name)}</button>`).join('')}</div></div>` + dialSVG(v) +
-      `<small>أنت ترى الهدف (للهوست فقط). فريق المرشد يحرّك المؤشر من جوالاتهم.</small><div class="actbtns">${B('◀ ◀', 'move', { d: -8 }, 'ghost')}${B('◀', 'move', { d: -2 }, 'ghost')}${B('▶', 'move', { d: 2 }, 'ghost')}${B('▶ ▶', 'move', { d: 8 }, 'ghost')}</div><div class="cta">${B('🔒 تثبيت', 'lock', null, 'dark big')}</div>`;
+    h += `<div class="panel res"><h3>المرشد: ${esc(v.hinter)}</h3><div class="chips">${(v.candidates || []).map((c) => `<button class="pl on ${c.id === v.hinterId ? 'sel' : ''}" data-a="pick" data-p='{"pid":"${c.id}"}'>${esc(c.name)}</button>`).join('')}</div></div>` + wvClue(v) + dialSVG(v, { drag: true }) +
+      `<small>أنت ترى الهدف (للهوست فقط). فريق المرشد يسحب المؤشر من جوالاتهم، وتقدر تسحبه أنت.</small><div class="cta">${B('🔒 تثبيت', 'lock', null, 'dark big')}</div>`;
   }
   if (ph === 'guess') {
-    h += dialSVG({ ...v, locked: true }) + `<div class="panel"><h4>الفريق الثاني يخمّن: الهدف يمين أو يسار المؤشر؟ ${v.guess ? chip(v.guess === 'R' ? 'يمين ▶' : '◀ يسار') : ''}</h4><div class="chips">${B('◀ يسار', 'guess', { side: 'L' }, 'ghost sm')}${B('يمين ▶', 'guess', { side: 'R' }, 'ghost sm')}</div></div>
+    h += wvClue(v) + dialSVG({ ...v, locked: true }) + `<div class="panel"><h4>الفريق الثاني يخمّن: الهدف يمين أو يسار المؤشر؟ ${v.guess ? chip(v.guess === 'R' ? 'يمين ▶' : '◀ يسار') : ''}</h4><div class="chips">${B('◀ يسار', 'guess', { side: 'L' }, 'ghost sm')}${B('يمين ▶', 'guess', { side: 'R' }, 'ghost sm')}</div></div>
       <div class="cta">${B('اكشف الهدف 🎯', 'reveal', null, 'dark big')}${B('رجوع', 'unlock', null, 'ghost sm')}</div>`;
   }
   if (ph === 'reveal') {
     const r = v.res;
-    h += dialSVG({ ...v, locked: true }) + `<div class="panel res"><h3>${r.pts ? '+' + r.pts + ' لـ' + esc(v.teamName) : 'ما أصابوا الهدف'}</h3><p>${r.bonus ? '✔ الفريق الثاني خمّن الاتجاه صح (+1)' : 'الفريق الثاني ما أصاب الاتجاه'}</p></div><div class="cta">${B('التالي ▶', 'next', null, 'dark big')}</div>`;
+    h += wvClue(v) + dialSVG({ ...v, locked: true }) + `<div class="panel res"><h3>${r.pts ? '+' + r.pts + ' لـ' + esc(v.teamName) : 'ما أصابوا الهدف'}</h3><p>${r.bonus ? '✔ الفريق الثاني خمّن الاتجاه صح (+1)' : 'الفريق الثاني ما أصاب الاتجاه'}</p></div><div class="cta">${B('التالي ▶', 'next', null, 'dark big')}</div>`;
   }
+  return h;
+};
+
+/* سحب المؤشر باليد (جوال فريق المرشد أو الهوست) */
+(function () {
+  let svg = null, last = 0, timer = null;
+  const posOf = (e, el) => {
+    const r = el.getBoundingClientRect();
+    const k = r.width / 400;
+    const x = e.clientX - r.left - 200 * k, y = 200 * k - (e.clientY - r.top);
+    let a = Math.atan2(y, x);
+    if (a < 0) a = x < 0 ? Math.PI : 0;
+    return Math.round((Math.PI - a) / Math.PI * 100);
+  };
+  const apply = (e) => {
+    const p = posOf(e, svg);
+    const ln = svg.querySelector('.ptr');
+    if (ln) { const a = Math.PI - p / 100 * Math.PI; ln.setAttribute('x2', (200 + 176 * Math.cos(a)).toFixed(1)); ln.setAttribute('y2', (200 - 176 * Math.sin(a)).toFixed(1)); }
+    const now = Date.now();
+    if (now - last > 70) { last = now; act('setpos', { p }); } else { clearTimeout(timer); timer = setTimeout(() => act('setpos', { p }), 80); }
+  };
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest && e.target.closest('.dial[data-drag]');
+    if (!el) return;
+    svg = el; window.__drag = true;
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    e.preventDefault(); apply(e);
+  });
+  document.addEventListener('pointermove', (e) => { if (svg && window.__drag) apply(e); });
+  const end = () => { if (!svg) return; svg = null; window.__drag = false; clearTimeout(timer); if (window.__pend) { window.__pend = false; render(); } };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+})();
+
+/* ---------- مين الأطرش ---------- */
+const atAns = (v, tv) => `<div class="atans ${tv ? 'xl' : ''}">${(v.answers || []).map((a) => `<span>${esc(a)}</span>`).join('')}</div>`;
+R.host.atrash = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') {
+    return ghead('', false) + `<div class="panel">${frow('عدد الجولات', sel('rounds', v.cfg.rounds, [[3, 3], [5, 5], [7, 7], [10, 10]]))}<small>بطاقات متاحة: ${v.left}</small>
+      <small>كل لاعب يجاوب من جواله باسم أحد اللاعبين. واحد عشوائي يجيه سؤال مختلف. تحتاج ٣ لاعبين على الأقل بجوالاتهم.</small></div>${playersBox()}<div class="cta">${B('ابدأ ▶', 'start', null, 'dark big')}</div>`;
+  }
+  let h = ghead(chip('جولة ' + v.round + '/' + v.rounds));
+  if (ph === 'over') return h + `<div class="panel res"><h3>انتهت اللعبة 🏁</h3><p>النقاط على اليمين</p></div><div class="cta">${B('لعبة جديدة', 'again', null, 'dark big')}</div>`;
+  h += `<div class="panel"><h4>(للهوست فقط)</h4><p>السؤال الأساسي: <b>${esc(v.q || '')}</b></p><p>الأطرش: <b>${esc(v.oddName || '')}</b> — سؤاله: <b>${esc(v.odd || '')}</b></p></div>`;
+  if (ph === 'answer') h += `<div class="panel res"><h3>الإجابات ${v.answered}/${v.n}</h3></div><div class="cta">${B('اكشف الإجابات الحين', 'forceReveal', null, 'ghost')}</div>`;
+  if (ph === 'reveal') h += atAns(v) + `<div class="cta">${B('افتح التصويت على الأطرش ▶', 'toVote', null, 'dark big')}</div>`;
+  if (ph === 'vote') h += atAns(v) + `<div class="panel res"><h3>التصويت ${v.voted}/${v.n}</h3></div><div class="cta">${B('أنهِ التصويت', 'forceVote', null, 'ghost')}</div>`;
+  if (ph === 'result') h += atAns(v) + `<div class="panel res"><h3>${v.res.caught ? '🎯 انكشف الأطرش: ' : '🙉 ما انكشف: '}${esc(v.res.oddName)}</h3><p>${v.res.gains.map((g) => esc(g.name) + ' +' + g.d).join(' · ')}</p></div><div class="cta">${B(v.round >= v.rounds ? 'النتيجة النهائية ▶' : 'الجولة التالية ▶', 'next', null, 'dark big')}</div>`;
   return h;
 };

@@ -20,6 +20,7 @@ const GAMES = [
   { id: 'sinjim', name: 'سين جيم', desc: 'لوحة فئات ونقاط ووسائل مساعدة. فريقين يتنافسون.', tags: ['فريقين', 'الهوست يدير'], cls: 'k', ic: 'grid' },
   { id: 'fawazeer', name: 'فوازير', desc: 'ست فقرات متنوعة، والهوست يدخل أسماء المشاركين.', tags: ['الهوست يدير', '٦ فقرات'], cls: 'b', ic: 'star' },
   { id: 'wavelength', name: 'على نفس الموجة', desc: 'المرشد يشوف الهدف المخفي، وفريقه يوجّه المؤشر لنفس الموجة.', tags: ['فريقين', 'جوالات'], cls: 'g', ic: 'dial' },
+  { id: 'atrash', name: 'مين الأطرش', desc: 'الكل يجاوب نفس السؤال إلا واحد جاه سؤال ثاني. اكشفوا الأطرش من إجابته!', tags: ['٣ لاعبين وأكثر', 'جوالات'], cls: 'r', ic: 'ear' },
 ];
 const gmeta = (id) => GAMES.find((g) => g.id === id) || {};
 
@@ -32,6 +33,7 @@ const IC = {
   mute: '<svg viewBox="0 0 120 90"><circle cx="48" cy="48" r="34" fill="#fff" stroke="#1a1625" stroke-width="5"/><path d="M32 42q6-6 12 0M54 42q6-6 12 0" fill="none" stroke="#1a1625" stroke-width="4" stroke-linecap="round"/><rect x="42" y="52" width="12" height="24" rx="6" fill="#ffc43d" stroke="#1a1625" stroke-width="4"/><rect x="84" y="8" width="30" height="24" rx="6" fill="#d6304a" stroke="#1a1625" stroke-width="4"/><path d="M93 15l12 10M105 15l-12 10" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>',
   grid: '<svg viewBox="0 0 120 90"><rect x="8" y="8" width="104" height="74" rx="10" fill="#fff" stroke="#1a1625" stroke-width="5"/><path d="M8 34h104M43 8v74M78 8v74" stroke="#1a1625" stroke-width="4"/><text x="26" y="62" text-anchor="middle" font-size="15" font-weight="800" fill="#d6304a" font-family="sans-serif">٢٠٠</text><text x="60" y="62" text-anchor="middle" font-size="15" font-weight="800" fill="#d6304a" font-family="sans-serif">٤٠٠</text><text x="95" y="62" text-anchor="middle" font-size="15" font-weight="800" fill="#d6304a" font-family="sans-serif">٦٠٠</text></svg>',
   dial: '<svg viewBox="0 0 120 90"><path d="M10 78a50 50 0 0 1 100 0z" fill="#fff" stroke="#1a1625" stroke-width="5" stroke-linejoin="round"/><path d="M60 78L36 38a50 50 0 0 1 24-14z" fill="#ffc43d" stroke="#1a1625" stroke-width="3"/><path d="M60 78L88 22" stroke="#d6304a" stroke-width="6" stroke-linecap="round"/><circle cx="60" cy="78" r="7" fill="#1a1625"/></svg>',
+  ear: '<svg viewBox="0 0 120 90"><path d="M44 80c-14 0-22-10-22-24 0-26 14-44 36-44 18 0 30 12 30 28 0 14-10 18-14 26-4 8-8 14-30 14z" fill="#fff" stroke="#1a1625" stroke-width="5" stroke-linejoin="round"/><path d="M52 34c6-6 18-4 18 6 0 8-10 8-10 18" fill="none" stroke="#1a1625" stroke-width="5" stroke-linecap="round"/><circle cx="56" cy="68" r="4" fill="#1a1625"/><text x="100" y="30" font-size="26" font-weight="800" fill="#e0483a" font-family="sans-serif">؟</text></svg>',
   star: '<svg viewBox="0 0 120 90"><path d="M60 6l14 28 31 4-22 22 5 31-28-15-28 15 5-31L15 38l31-4z" fill="#ffc43d" stroke="#1a1625" stroke-width="5" stroke-linejoin="round"/></svg>',
 };
 
@@ -145,10 +147,16 @@ function connect(hello) {
     } else if (m.t === 'err') {
       if (m.code === 'reset') { store.del('lw_host'); helloMsg = { role: 'host' }; ws.send(JSON.stringify({ t: 'hello', role: 'host' })); return; }
       if (role === 'player' || role === 'screen') {
+        const hm = helloMsg;
         helloMsg = null; S = null; joinErr = m.m;
-        if (role === 'player') { const c = (helloMsg && helloMsg.code) || ''; }
         try { ws.onclose = null; ws.close(); } catch (e) {}
-        renderJoin(pathInfo().code);
+        if (role === 'player' && hm && hm.token && (m.code === 'nocode' || m.code === 'locked')) {
+          // رجوع تلقائي لغرفة قديمة انتهت: ننسى الغرفة ونفتح الصفحة الرئيسية بدون خطأ
+          if (hm.code) store.del('lw_p_' + hm.code);
+          store.del('lw_last_code'); joinErr = '';
+          history.replaceState(null, '', '/');
+          renderLanding();
+        } else renderJoin(pathInfo().code);
       } else toast(m.m);
     }
   };
@@ -231,6 +239,17 @@ const LOCAL = {
     const saved = store.get('lw_p_' + code);
     connect({ role: 'player', code, name: nm, token: saved ? saved.token : undefined });
   },
+  leave() {
+    if (!confirm('تطلع من الغرفة؟')) return;
+    try { send({ t: 'leave' }); } catch (e) {}
+    if (S && S.code) store.del('lw_p_' + S.code);
+    store.del('lw_last_code');
+    helloMsg = null; S = null;
+    try { ws.onclose = null; ws.close(); } catch (e) {}
+    document.body.classList.remove('off');
+    history.replaceState(null, '', '/');
+    renderLanding();
+  },
   newRoom() { store.del('lw_host'); location.reload(); },
 };
 
@@ -291,6 +310,7 @@ function renderJoin(code) {
 /* ===== الصفحة الرئيسية للعرض ===== */
 function render() {
   if (!S) return;
+  if (window.__drag) { window.__pend = true; return; }
   const keep = saveInputs();
   const html = role === 'host' ? hostPage() : role === 'screen' ? screenPage() : playerPage();
   $('#app').innerHTML = html;
@@ -400,7 +420,7 @@ function playerPage() {
   let body;
   if (!g) body = `<div class="pwait card t"><h2>أهلاً ${esc(me.name || '')} 👋</h2><p>انتظر الهوست يختار اللعبة…</p>${S.me && S.me.team != null ? `<div>${chip('فريقك: ' + esc(S.teams[S.me.team].name), tcls(S.me.team))}</div>` : ''}</div>`;
   else body = (R.player[S.gtype] || (() => ''))(g);
-  return `<div class="phone"><header class="ptop"><div class="logo sm">لعّوب</div><span class="pcode">${S.code}</span><span class="pname">${esc(me.name || '')}</span></header>
+  return `<div class="phone"><header class="ptop"><div class="logo sm">لعّوب</div><span class="pcode">${S.code}</span><span class="pname">${esc(me.name || '')}</span><button class="mini leavebtn" data-a="local" data-fn="leave">خروج</button></header>
    <main class="pmain">${body}</main>${bellBtn()}${playerScores()}</div>`;
 }
 function bellBtn() {

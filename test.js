@@ -17,6 +17,10 @@ class Cl {
   bell() { this.ws.send(JSON.stringify({ t: 'bell' })); return sleep(40); }
   get g() { return this.S && this.S.game; }
 }
+// ملفات الواجهة تُحمّل في المتصفح كسكربتات عادية: نتأكد من صحتها بهذه الطريقة (node --check يتساهل مع return العلوية)
+for (const f of require('fs').readdirSync(require('path').join(__dirname, '..', 'public')).filter((x) => x.endsWith('.js'))) {
+  try { new (require('vm').Script)(require('fs').readFileSync(require('path').join(__dirname, '..', 'public', f), 'utf8'), { filename: f }); } catch (e) { console.log('  ✗ خطأ صياغة في ' + f + ': ' + e.message); process.exit(1); }
+}
 (async () => {
   await new Promise((r) => server.listen(0, r));
   const port = server.address().port;
@@ -242,6 +246,10 @@ class Cl {
   if (opp) ok(opp.g.goal === undefined && !opp.g.canMove, 'الفريق الثاني لا يرى الهدف ولا يحرّك');
   if (mate) { await mate.act('move', { d: 8 }); await sleep(30); ok(host.g.pos === 58 && scr.g.pos === 58, 'تحريك المؤشر يظهر على الشاشة'); }
   if (opp) { await opp.act('move', { d: 8 }); await sleep(30); ok(host.g.pos === (mate ? 58 : 50), 'الفريق الثاني ما يقدر يحرّك'); }
+  if (mate) { await mate.act('setpos', { p: 71 }); await sleep(30); ok(host.g.pos === 71 && scr.g.pos === 71, 'سحب المؤشر يحدد الموضع مباشرة'); }
+  await hp.act('clue', { text: 'تلميح تجربة' }); await sleep(30);
+  ok(host.g.clue === 'تلميح تجربة' && scr.g.clue === 'تلميح تجربة', 'المرشد يكتب التلميح ويظهر للشاشة');
+  if (opp) { await opp.act('clue', { text: 'غش' }); await sleep(30); ok(host.g.clue === 'تلميح تجربة', 'غير المرشد ما يغيّر التلميح'); }
   await host.act('lock'); await sleep(30);
   ok(host.g.phase === 'guess' && scr.g.goal === undefined, 'تثبيت والهدف ما زال مخفياً');
   const side = host.g.goal > host.g.pos ? 'R' : 'L';
@@ -252,6 +260,42 @@ class Cl {
   await host.act('adj', { id: 't' + tt, d: 20 }); await host.act('next'); await sleep(40);
   ok(host.g.phase === 'over' && host.g.winner === tt, 'اللعبة تنتهي عند الوصول للهدف');
   await host.act('endGame'); await sleep(30);
+
+  // ===== مين الأطرش =====
+  console.log('مين الأطرش');
+  await host.act('startGame', { game: 'atrash' }); await host.act('cfg', { rounds: 2 }); await host.act('start'); await sleep(60);
+  let A = host.g;
+  ok(A.phase === 'answer' && A.q && A.odd && A.oddName, 'الهوست يرى السؤالين والأطرش');
+  const oddP = ps.find((p) => p.g && p.g.myQ === A.odd);
+  const norm = ps.filter((p) => p.g.myQ === A.q);
+  ok(!!oddP && norm.length === 5, 'الأطرش واحد فقط يرى سؤالاً مختلفاً: ' + norm.length);
+  ok(scr.g.q === undefined && scr.g.odd === undefined, 'الشاشة لا ترى أي سؤال أثناء الإجابات');
+  ok(norm.every((p) => p.g.q === undefined) && oddP.g.q === undefined, 'اللاعبون لا يرون السؤال الأساسي أثناء الإجابات');
+  const target = ps[0].pi.pid;
+  for (const p of ps) await p.act('answer', { target });
+  await sleep(40);
+  ok(host.g.phase === 'reveal' && scr.g.q === A.q && scr.g.answers.length === 6, 'بعد اكتمال الإجابات تنكشف مع السؤال الأساسي');
+  ok(scr.g.odd === undefined && scr.g.oddName === undefined, 'الأطرش ما زال مخفياً');
+  await host.act('toVote'); await sleep(30);
+  const oddId = oddP.pi.pid;
+  for (const p of ps) await p.act('vote', { target: p.pi.pid === oddId ? ps.find((x) => x.pi.pid !== oddId).pi.pid : oddId });
+  await sleep(50);
+  ok(host.g.phase === 'result' && host.g.res.caught === true, 'اكتشاف الأطرش');
+  ok(scr.g.res.oddName === host.g.oddName && scr.g.oddQ === A.odd, 'النتيجة تكشف الأطرش وسؤاله');
+  ok(host.S.scores.filter((s) => s.pts === 1).length === 5, 'كل من صوّت صح يأخذ نقطة');
+  await host.act('next'); await sleep(40);
+  ok(host.g.phase === 'answer' && host.g.round === 2, 'الجولة الثانية');
+  await host.act('forceReveal'); await host.act('toVote'); await host.act('forceVote'); await sleep(40);
+  ok(host.g.res.caught === false && host.S.scores.find((s) => s.id === host.g.res.odd).pts >= 2, 'ما انكشف: الأطرش ياخذ نقطتين');
+  await host.act('next'); await sleep(40);
+  ok(host.g.phase === 'over', 'نهاية اللعبة بعد آخر جولة');
+  await host.act('endGame'); await sleep(30);
+
+  // ===== الخروج من الغرفة =====
+  const lv = new Cl('player', { code, name: 'خارج' }); await lv.open(port);
+  const nBefore = host.S.players.length;
+  lv.ws.send(JSON.stringify({ t: 'leave' })); await sleep(60);
+  ok(host.S.players.length === nBefore - 1 && !host.S.players.find((p) => p.name === 'خارج'), 'اللاعب يطلع من الغرفة وينحذف');
 
   // ===== المزامنة وإعادة الاتصال =====
   console.log('إعادة الاتصال');
