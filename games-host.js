@@ -269,3 +269,24 @@ R.host.atrash = (v) => {
   if (ph === 'result') h += atAns(v) + `<div class="panel res"><h3>${v.res.caught ? '🎯 انكشف الأطرش: ' : '🙉 ما انكشف: '}${esc(v.res.oddName)}</h3><p>${v.res.gains.map((g) => esc(g.name) + ' +' + g.d).join(' · ')}</p></div><div class="cta">${B(v.round >= v.rounds ? 'النتيجة النهائية ▶' : 'الجولة التالية ▶', 'next', null, 'dark big')}</div>`;
   return h;
 };
+
+/* ---------- الليل الأسود ---------- */
+const bnPlayers = (v, xl) => `<div class="bnlist ${xl ? 'xl' : ''}">${v.players.map((p) => `<span class="bnp ${p.alive ? '' : 'dead'} ${p.rev ? 'rev' + p.rev : ''}">${esc(p.name)}${p.rev ? (p.rev === 'T' ? ' 🗡️' : ' 🕊️') : ''}${p.acc ? `<small>اتهامات ${p.acc}</small>` : ''}</span>`).join('')}</div>`;
+const bnLast = (v) => v.last ? `<div class="panel res"><h3>${v.last.killed ? '💀 اغتيل في الليل: ' + esc(v.last.killed) : v.last.saved ? '🛡️ حاولوا الاغتيال وفشلوا! نجا أحدهم' : 'مرّ الليل بهدوء'}</h3></div>` : '';
+R.host.blacknight = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') {
+    return ghead('', false) + `<div class="panel">${frow('تنكشف ورقة المتّهم بعد اتهامات', sel('reveal', v.cfg.reveal, [[1, 1], [2, 2], [3, 3], [4, 4]]))}
+      <small>خونة تقريباً واحد لكل ٤ لاعبين، مع حارس (٥+) ومحقق (٦+). تحتاج ٤ لاعبين بجوالاتهم.</small></div>${playersBox()}<div class="cta">${B('ابدأ ▶', 'start', null, 'dark big')}</div>`;
+  }
+  let h = ghead(chip('الليلة ' + v.night) + chip('أحياء ' + v.aliveN));
+  h += `<div class="panel"><h4>الأدوار (للهوست فقط)</h4><div class="chips">${(v.roles || []).map((r) => `<span class="pl on ${r.alive ? '' : 'dead'}">${esc(r.name)}: ${r.role}</span>`).join('')}</div></div>`;
+  if (ph === 'over') return h + `<div class="panel res"><h3>${v.result.winner === 'peace' ? '🕊️ فاز المسالمون' : '🗡️ فاز الخونة'}</h3></div><div class="cta">${B('لعبة جديدة', 'again', null, 'dark big')}</div>`;
+  h += bnPlayers(v);
+  if (ph === 'roles') h += `<div class="panel res"><h3>كل لاعب يشوف دوره على جواله 🤫</h3></div><div class="cta">${B('ابدأ الليل 🌙', 'toNight', null, 'dark big')}</div>`;
+  if (ph === 'night') h += `<div class="panel res"><h3>🌙 الليل: الكل يغمض عيونه</h3><p>الخونة اختاروا ${v.nightN.traitor} · الحارس ${v.nightN.guard ? '✔' : '…'} · المحقق ${v.nightN.detective ? '✔' : '…'}</p></div><div class="cta">${B('أنهِ الليل الحين', 'endNight', null, 'ghost')}</div>`;
+  if (ph === 'day') h += bnLast(v) + `<div class="panel res"><h3>☀️ النهار: ناقشوا وأطلقوا الاتهامات</h3><p>اتهامات وصلت: ${v.accN}</p></div><div class="cta">${B('افتح التصويت ▶', 'openVote', null, 'dark big')}</div>`;
+  if (ph === 'vote') h += (v.flipped.length ? `<div class="panel res"><h3>🃏 انكشفت أوراق محاكمة: ${v.flipped.map(esc).join('، ')}</h3></div>` : '') + `<div class="panel res"><h3>التصويت ${v.voted}/${v.aliveN}</h3></div><div class="cta">${B('أنهِ التصويت', 'closeVote', null, 'ghost')}</div>`;
+  if (ph === 'voteRes') h += `<div class="panel res"><h3>${v.vres.out ? 'أُقصي: ' + esc(v.vres.out) + (v.vres.side === 'T' ? ' 🗡️ كان خائن!' : ' 🕊️ كان مسالم') : 'تعادل، ما أُقصي أحد'}</h3></div><div class="cta">${B('الليلة التالية 🌙', 'next', null, 'dark big')}</div>`;
+  return h;
+};

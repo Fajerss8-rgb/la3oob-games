@@ -315,3 +315,10 @@ form.inl,.inl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.inl input{
 .atans{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:12px 0}
 .atans span{background:var(--p);color:#fff;border-radius:14px;padding:10px 18px;font-family:var(--h);font-weight:800;font-size:1.3em}
 .atans.xl span{font-size:2.2em;padding:14px 28px}
+
+.card.n{background:#2b2d5b;color:var(--cream)}
+.bnlist{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}
+.bnp{border:2.5px solid #f6ecda55;border-radius:14px;padding:6px 14px;font-weight:700}
+.bnp.dead{opacity:.45;text-decoration:line-through}.bnp.revT{background:var(--no);color:#fff;border-color:var(--no)}.bnp.revP{background:var(--ok);color:#fff;border-color:var(--ok)}
+.bnp small{opacity:.8;margin-inline-start:6px}
+.bnlist.xl .bnp{font-size:1.8em;padding:10px 22px}

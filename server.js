@@ -14,6 +14,7 @@ const GAMES = {
   taboo: require('./games/taboo'),
   wavelength: require('./games/wavelength'),
   atrash: require('./games/atrash'),
+  blacknight: require('./games/blacknight'),
   charades: require('./games/charades'),
   sinjim: require('./games/sinjim'),
   fawazeer: require('./games/fawazeer'),

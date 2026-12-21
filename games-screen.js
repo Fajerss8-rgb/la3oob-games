@@ -152,3 +152,19 @@ R.screen.atrash = (v) => {
   }
   return tvHead(chip('جولة ' + v.round + '/' + v.rounds)) + `<div class="tvbody">${b}</div>`;
 };
+
+R.screen.blacknight = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') return tvHead() + `<div class="tvbody">${wait('الهوست يجهّز اللعبة…')}</div>`;
+  let b = '';
+  if (ph === 'over') b = `<h2 class="tvbig">${v.result.winner === 'peace' ? '🕊️ فاز المسالمون' : '🗡️ فاز الخونة'}</h2><div class="rtab tv">${v.roles.map((r) => `<div class="rrow"><span>${esc(r.name)}</span><b>${r.role}</b></div>`).join('')}</div>`;
+  else if (ph === 'roles') b = '<h2 class="tvbig">كل واحد يشوف دوره على جواله 🤫</h2>';
+  else if (ph === 'night') b = '<h2 class="tvbig">🌙 الليل… الكل يغمض عيونه</h2>';
+  else {
+    if (ph === 'day') b = bnLast(v) + '<h2>☀️ النهار: ناقشوا واتهموا</h2>';
+    if (ph === 'vote') b = (v.flipped.length ? `<h2>🃏 انكشفت أوراق محاكمة: ${v.flipped.map(esc).join('، ')}</h2>` : '') + `<h2>صوّتوا (${v.voted}/${v.aliveN})</h2>`;
+    if (ph === 'voteRes') b = `<h2 class="tvbig">${v.vres.out ? 'أُقصي: <b>' + esc(v.vres.out) + '</b> ' + (v.vres.side === 'T' ? '🗡️ كان خائن!' : '🕊️ كان مسالم') : 'تعادل، ما أُقصي أحد'}</h2>`;
+    b += bnPlayers(v, true);
+  }
+  return tvHead(chip('الليلة ' + v.night) + chip('أحياء ' + v.aliveN)) + `<div class="tvbody">${b}</div>`;
+};

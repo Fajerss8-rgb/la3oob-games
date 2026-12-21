@@ -291,6 +291,43 @@ for (const f of require('fs').readdirSync(require('path').join(__dirname, '..', 
   ok(host.g.phase === 'over', 'نهاية اللعبة بعد آخر جولة');
   await host.act('endGame'); await sleep(30);
 
+  // ===== الليل الأسود =====
+  console.log('الليل الأسود');
+  await host.act('startGame', { game: 'blacknight' }); await host.act('start'); await sleep(60);
+  const bn_role = (p) => p.g.me.role;
+  const bn_trs = ps.filter((p) => bn_role(p) === 'traitor'), bn_gd = ps.find((p) => bn_role(p) === 'guard'), bn_dt = ps.find((p) => bn_role(p) === 'detective');
+  const bn_pe = ps.filter((p) => bn_role(p) === 'peace');
+  ok(bn_trs.length === 2 && bn_gd && bn_dt && bn_pe.length === 2, 'توزيع الأدوار: خائنان + حارس + محقق + مسالمان');
+  ok(bn_trs[0].g.me.mates.length === 1 && !bn_pe[0].g.me.mates, 'الخونة يعرفون بعض فقط');
+  ok(scr.g.roles === undefined && !JSON.stringify(scr.g).includes('traitor'), 'الشاشة لا ترى الأدوار');
+  await host.act('toNight'); await sleep(30);
+  const bn_victim = bn_pe[0].pi.pid;
+  ok(!bn_pe[0].g.act && bn_trs[0].g.act.targets.every((x) => x.id !== bn_trs[1].pi.pid), 'المسالم ما عنده فعل ليلي، والخائن ما يقتل شريكه');
+  await bn_trs[0].act('night', { target: bn_victim }); await bn_trs[1].act('night', { target: bn_victim });
+  await bn_gd.act('night', { target: bn_pe[1].pi.pid });
+  await bn_dt.act('night', { target: bn_trs[0].pi.pid }); await sleep(60);
+  ok(host.g.phase === 'day' && host.g.last.killed === bn_pe[0].pi.name || host.g.last.killed, 'تنتهي الليلة تلقائياً بعد اكتمال الأفعال');
+  ok(bn_dt.g.me.log[0].side === 'T', 'المحقق يعرف أن الهدف خائن');
+  ok(!host.g.players.find((x) => x.id === bn_victim).alive && host.g.players.find((x) => x.id === bn_victim).rev === 'P', 'المغتال يخرج وتنكشف جهته');
+  const bn_aliveP = ps.filter((p) => host.g.players.find((x) => x.id === p.pi.pid).alive);
+  const bn_tgt = bn_trs[0].pi.pid;
+  for (const p of bn_aliveP) if (p.pi.pid !== bn_tgt) await p.act('accuse', { target: bn_tgt });
+  await sleep(40); await host.act('openVote'); await sleep(40);
+  ok(host.g.players.find((x) => x.id === bn_tgt).rev === 'T' && host.g.flipped.length === 1, 'الاتهامات تكشف ورقة المحاكمة (خائن)');
+  for (const p of bn_aliveP) await p.act('vote', { target: p.pi.pid === bn_tgt ? bn_trs[1].pi.pid : bn_tgt }); await sleep(60);
+  ok(host.g.phase === 'voteRes' && host.g.vres.out === bn_trs[0].pi.name && host.g.vres.side === 'T', 'التصويت يقصي الخائن');
+  await host.act('next'); await sleep(30);
+  ok(host.g.phase === 'night' && host.g.night === 2, 'الليلة الثانية');
+  const bn_live2 = bn_aliveP.filter((p) => p.pi.pid !== bn_tgt);
+  const bn_tr2 = bn_live2.find((p) => bn_role(p) === 'traitor');
+  const bn_other = bn_live2.filter((p) => bn_role(p) !== 'traitor' && bn_role(p) !== 'guard' && bn_role(p) !== 'detective')[0] || bn_live2.find((p) => bn_role(p) === 'detective');
+  await bn_tr2.act('night', { target: bn_other.pi.pid });
+  if (bn_live2.find((p) => bn_role(p) === 'guard')) await bn_live2.find((p) => bn_role(p) === 'guard').act('night', { target: bn_tr2.pi.pid });
+  if (bn_live2.find((p) => bn_role(p) === 'detective') && bn_other !== bn_live2.find((p) => bn_role(p) === 'detective')) await bn_live2.find((p) => bn_role(p) === 'detective').act('night', { target: bn_tr2.pi.pid });
+  await sleep(60);
+  ok(host.g.phase === 'day' || host.g.phase === 'over', 'الليلة الثانية تُحسم');
+  await host.act('endGame'); await sleep(30);
+
   // ===== الخروج من الغرفة =====
   const lv = new Cl('player', { code, name: 'خارج' }); await lv.open(port);
   const nBefore = host.S.players.length;

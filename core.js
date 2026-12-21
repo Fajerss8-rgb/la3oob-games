@@ -21,6 +21,7 @@ const GAMES = [
   { id: 'fawazeer', name: 'فوازير', desc: 'ست فقرات متنوعة، والهوست يدخل أسماء المشاركين.', tags: ['الهوست يدير', '٦ فقرات'], cls: 'b', ic: 'star' },
   { id: 'wavelength', name: 'على نفس الموجة', desc: 'المرشد يشوف الهدف المخفي، وفريقه يوجّه المؤشر لنفس الموجة.', tags: ['فريقين', 'جوالات'], cls: 'g', ic: 'dial' },
   { id: 'atrash', name: 'مين الأطرش', desc: 'الكل يجاوب نفس السؤال إلا واحد جاه سؤال ثاني. اكشفوا الأطرش من إجابته!', tags: ['٣ لاعبين وأكثر', 'جوالات'], cls: 'r', ic: 'ear' },
+  { id: 'blacknight', name: 'الليل الأسود', desc: 'مسالمون وخونة: اغتيال بالليل، اتهامات وكشف أوراق بالنهار، وتصويت للإقصاء.', tags: ['٤ لاعبين وأكثر', 'أدوار سرية'], cls: 'n', ic: 'moon' },
 ];
 const gmeta = (id) => GAMES.find((g) => g.id === id) || {};
 
@@ -34,6 +35,7 @@ const IC = {
   grid: '<svg viewBox="0 0 120 90"><rect x="8" y="8" width="104" height="74" rx="10" fill="#fff" stroke="#1a1625" stroke-width="5"/><path d="M8 34h104M43 8v74M78 8v74" stroke="#1a1625" stroke-width="4"/><text x="26" y="62" text-anchor="middle" font-size="15" font-weight="800" fill="#d6304a" font-family="sans-serif">٢٠٠</text><text x="60" y="62" text-anchor="middle" font-size="15" font-weight="800" fill="#d6304a" font-family="sans-serif">٤٠٠</text><text x="95" y="62" text-anchor="middle" font-size="15" font-weight="800" fill="#d6304a" font-family="sans-serif">٦٠٠</text></svg>',
   dial: '<svg viewBox="0 0 120 90"><path d="M10 78a50 50 0 0 1 100 0z" fill="#fff" stroke="#1a1625" stroke-width="5" stroke-linejoin="round"/><path d="M60 78L36 38a50 50 0 0 1 24-14z" fill="#ffc43d" stroke="#1a1625" stroke-width="3"/><path d="M60 78L88 22" stroke="#d6304a" stroke-width="6" stroke-linecap="round"/><circle cx="60" cy="78" r="7" fill="#1a1625"/></svg>',
   ear: '<svg viewBox="0 0 120 90"><path d="M44 80c-14 0-22-10-22-24 0-26 14-44 36-44 18 0 30 12 30 28 0 14-10 18-14 26-4 8-8 14-30 14z" fill="#fff" stroke="#1a1625" stroke-width="5" stroke-linejoin="round"/><path d="M52 34c6-6 18-4 18 6 0 8-10 8-10 18" fill="none" stroke="#1a1625" stroke-width="5" stroke-linecap="round"/><circle cx="56" cy="68" r="4" fill="#1a1625"/><text x="100" y="30" font-size="26" font-weight="800" fill="#e0483a" font-family="sans-serif">؟</text></svg>',
+  moon: '<svg viewBox="0 0 120 90"><rect x="4" y="4" width="112" height="82" rx="14" fill="#2b2d5b"/><path d="M70 14a32 32 0 1 0 22 52 26 26 0 1 1-22-52z" fill="#ffc43d" stroke="#f6ecda" stroke-width="3"/><path d="M24 70l8-14 8 14z" fill="#e0344a"/><circle cx="96" cy="24" r="3" fill="#f6ecda"/><circle cx="84" cy="40" r="2" fill="#f6ecda"/></svg>',
   star: '<svg viewBox="0 0 120 90"><path d="M60 6l14 28 31 4-22 22 5 31-28-15-28 15 5-31L15 38l31-4z" fill="#ffc43d" stroke="#1a1625" stroke-width="5" stroke-linejoin="round"/></svg>',
 };
 

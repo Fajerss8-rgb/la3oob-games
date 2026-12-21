@@ -155,3 +155,28 @@ R.player.atrash = (v) => {
   if (ph === 'vote') return h + `<small>مين تتوقع الأطرش؟</small>${opts('vote', v.myVote)}${v.myVote ? `<p>✔ صوّتت لـ ${esc(v.myVote)}</p>` : ''}`;
   return h + pmsg(v.res.caught ? '🎯 انكشف الأطرش: ' + esc(v.res.oddName) : '🙉 ما انكشف: ' + esc(v.res.oddName), 'سؤاله كان: ' + esc(v.oddQ) + (v.wasMe ? ' (أنت الأطرش!)' : ''), v.res.caught ? 't' : 'o');
 };
+
+R.player.blacknight = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') return pmsg('انتظر الهوست يبدأ…');
+  if (!v.inGame) return pmsg('انتظر الجولة الجاية', 'دخلت واللعبة شغالة');
+  const me = v.me;
+  let h = `<div class="chips">${chip(me.roleName, me.role === 'traitor' ? 'tm1' : '')}${me.alive ? '' : chip('💀 خرجت')}</div>`;
+  if (me.mates && me.mates.length) h += `<small>شركاؤك الخونة: ${me.mates.map((m) => esc(m.name) + (m.alive ? '' : ' 💀')).join('، ')}</small>`;
+  if (ph === 'over') return h + pmsg(v.result.winner === 'peace' ? '🕊️ فاز المسالمون' : '🗡️ فاز الخونة', 'تابع الشاشة', 'y');
+  const opts = (act, key) => `<div class="atopts">${v.opts.map((o) => `<button class="${key === o.name ? 'sel' : ''}" data-a="${act}" data-p='{"target":"${o.id}"}'>${esc(o.name)}</button>`).join('')}</div>`;
+  if (ph === 'roles') return h + pmsg('هذا دورك 🤫', me.roleName + ' — لا تعرضه لأحد', 'p');
+  if (!me.alive) return h + pmsg('تابع الشاشة 👀', 'أنت خارج اللعبة، لا تتكلم ولا تلمّح', 'k');
+  if (ph === 'night') {
+    const a = v.act;
+    if (!a) return h + pmsg('🌙 الليل', 'غمّض عيونك وانتظر الصباح', 'p');
+    const label = { traitor: 'اختر من تغتاله', guard: 'اختر من تحميه (مو نفس الأمس)', detective: 'اختر من تفحصه' }[a.kind];
+    const tg = `<div class="atopts">${a.targets.map((o) => `<button class="${a.chosen === o.name ? 'sel' : ''}" data-a="night" data-p='{"target":"${o.id}"}'>${esc(o.name)}</button>`).join('')}</div>`;
+    const log = me.log && me.log.length ? `<div class="panel"><h4>فحوصاتك</h4>${me.log.map((l) => `<p>ليلة ${l.night}: ${esc(l.name)} ← ${l.side === 'T' ? '🗡️ خائن' : '🕊️ مسالم'}</p>`).join('')}</div>` : '';
+    return h + `<h3>${label}</h3>${a.chosen ? `<p>✔ اخترت: ${esc(a.chosen)}</p>` : tg}${log}`;
+  }
+  const board = bnPlayers(v);
+  if (ph === 'day') return h + bnLast(v) + board + `<small>اتهم أحداً (سرّي). لما تتجمع اتهامات تنكشف ورقته</small>${opts('accuse', v.myAcc)}${v.myAcc ? `<p>✔ اتهمت: ${esc(v.myAcc)}</p>` : ''}`;
+  if (ph === 'vote') return h + (v.flipped.length ? pmsg('🃏 انكشفت: ' + v.flipped.map(esc).join('، '), '', 'o') : '') + board + `<small>صوّت على من تبي تقصيه</small>${opts('vote', v.myVote)}${v.myVote ? `<p>✔ صوّتت لـ ${esc(v.myVote)}</p>` : ''}`;
+  return h + pmsg(v.vres.out ? 'أُقصي: ' + esc(v.vres.out) : 'تعادل', v.vres.out ? (v.vres.side === 'T' ? 'كان خائن 🗡️' : 'كان مسالم 🕊️') : '', 'p') + board;
+};
