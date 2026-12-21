@@ -125,3 +125,15 @@ R.screen.fawazeer = (v) => {
   }
   return tvHead(chip(esc(v.segName)) + chip(Math.min(s.idx + 1, s.total) + '/' + s.total)) + `<div class="tvbody">${b}</div>`;
 };
+
+R.screen.wavelength = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') return tvHead() + `<div class="tvbody">${wait('الهوست يجهّز الفرق…')}</div>`;
+  let b = wvScore(v);
+  if (ph === 'over') return tvHead() + `<div class="tvbody">${b}<h2 class="tvbig">🏆 فاز ${esc(v.teams[v.winner])}</h2></div>`;
+  b += `<div class="tvbig">المرشد: <b>${esc(v.hinter || '')}</b> · ${esc(v.teamName)}</div><div class="dialtv">${dialSVG({ ...v, locked: ph !== 'clue' })}</div>`;
+  if (ph === 'clue') b += '<h2>فريق المرشد يحرّك المؤشر…</h2>';
+  if (ph === 'guess') b += `<h2>🔒 تم التثبيت — الفريق الثاني: الهدف يمين أو يسار؟</h2>`;
+  if (ph === 'reveal') b += `<h2 class="tvbig">${v.res.pts ? '🎯 +' + v.res.pts + ' لـ' + esc(v.teamName) : 'ما أصابوا الهدف'}${v.res.bonus ? ' · +1 للفريق الثاني' : ''}</h2>`;
+  return tvHead(chip('الدور ' + (v.turn + 1))) + `<div class="tvbody">${b}</div>`;
+};

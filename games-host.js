@@ -178,3 +178,45 @@ R.host.charades = (v) => {
   }
   return h;
 };
+
+/* ---------- على نفس الموجة ---------- */
+function dialSVG(v, o = {}) {
+  const cx = 200, cy = 200, R = 170;
+  const pt = (p, r) => { const a = Math.PI - (p / 100) * Math.PI; return [(cx + r * Math.cos(a)).toFixed(1), (cy - r * Math.sin(a)).toFixed(1)]; };
+  const wedge = (c, w, col) => {
+    const a = Math.max(0, c - w), b = Math.min(100, c + w), p1 = pt(a, R), p2 = pt(b, R);
+    return `<path d="M${cx} ${cy}L${p1[0]} ${p1[1]}A${R} ${R} 0 0 1 ${p2[0]} ${p2[1]}Z" fill="${col}"/>`;
+  };
+  let z = '';
+  if (v.goal != null) z = wedge(v.goal, 14, '#ffd98a') + wedge(v.goal, 9, '#ff9f43') + wedge(v.goal, 4, '#e0483a');
+  const pp = pt(v.pos, R + 6);
+  const hide = o.lock ? `<circle cx="${cx}" cy="${cy}" r="0"/>` : '';
+  return `<svg class="dial" viewBox="0 0 400 215" dir="ltr"><path d="M${cx - R} ${cy}A${R} ${R} 0 0 1 ${cx + R} ${cy}Z" fill="#f6ecda" stroke="#1a1625" stroke-width="6"/>${z}
+    <path d="M${cx - R} ${cy}A${R} ${R} 0 0 1 ${cx + R} ${cy}Z" fill="none" stroke="#1a1625" stroke-width="6"/>
+    <line x1="${cx}" y1="${cy}" x2="${pp[0]}" y2="${pp[1]}" stroke="${v.locked ? '#7b5cff' : '#1a1625'}" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="${cx}" cy="${cy}" r="14" fill="#1a1625"/>${hide}
+  </svg><div class="dends" dir="ltr"><span>${esc((v.ends || [])[0] || '')}</span><span>${esc((v.ends || [])[1] || '')}</span></div>`;
+}
+const wvScore = (v) => `<div class="wvscore">${[0, 1].map((i) => `<div class="card ${tcls(i)} ${v.team === i && v.phase !== 'setup' && v.phase !== 'over' ? 'turn' : ''}"><span>${esc(v.teams[i])}</span><b>${v.pts[i]}</b></div>`).join('')}<small>الهدف: ${v.cfg.target}</small></div>`;
+R.host.wavelength = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') {
+    return ghead('', false) + `<div class="panel">${frow('يفوز أول فريق يوصل', sel('target', v.cfg.target, [[5, 5], [7, 7], [10, 10], [15, 15], [20, 20]]))}<small>بطاقات متاحة: ${v.left}</small>
+      <small>المرشد يشوف الهدف من جواله ويعطي تلميح بصوته. باقي فريقه يحرّكون المؤشر من جوالاتهم. تحتاج جوالات اللاعبين.</small></div>${teamBox()}<div class="cta">${B('ابدأ ▶', 'start', null, 'dark big')}</div>`;
+  }
+  let h = ghead(chip('الدور ' + (v.turn + 1)) + chip(esc(v.teamName), tcls(v.team))) + wvScore(v);
+  if (ph === 'over') return h + `<div class="panel res"><h3>🏆 فاز ${esc(v.teams[v.winner])}</h3></div><div class="cta">${B('لعبة جديدة', 'again', null, 'dark big')}</div>`;
+  if (ph === 'clue') {
+    h += `<div class="panel res"><h3>المرشد: ${esc(v.hinter)}</h3><div class="chips">${(v.candidates || []).map((c) => `<button class="pl on ${c.id === v.hinterId ? 'sel' : ''}" data-a="pick" data-p='{"pid":"${c.id}"}'>${esc(c.name)}</button>`).join('')}</div></div>` + dialSVG(v) +
+      `<small>أنت ترى الهدف (للهوست فقط). فريق المرشد يحرّك المؤشر من جوالاتهم.</small><div class="actbtns">${B('◀ ◀', 'move', { d: -8 }, 'ghost')}${B('◀', 'move', { d: -2 }, 'ghost')}${B('▶', 'move', { d: 2 }, 'ghost')}${B('▶ ▶', 'move', { d: 8 }, 'ghost')}</div><div class="cta">${B('🔒 تثبيت', 'lock', null, 'dark big')}</div>`;
+  }
+  if (ph === 'guess') {
+    h += dialSVG({ ...v, locked: true }) + `<div class="panel"><h4>الفريق الثاني يخمّن: الهدف يمين أو يسار المؤشر؟ ${v.guess ? chip(v.guess === 'R' ? 'يمين ▶' : '◀ يسار') : ''}</h4><div class="chips">${B('◀ يسار', 'guess', { side: 'L' }, 'ghost sm')}${B('يمين ▶', 'guess', { side: 'R' }, 'ghost sm')}</div></div>
+      <div class="cta">${B('اكشف الهدف 🎯', 'reveal', null, 'dark big')}${B('رجوع', 'unlock', null, 'ghost sm')}</div>`;
+  }
+  if (ph === 'reveal') {
+    const r = v.res;
+    h += dialSVG({ ...v, locked: true }) + `<div class="panel res"><h3>${r.pts ? '+' + r.pts + ' لـ' + esc(v.teamName) : 'ما أصابوا الهدف'}</h3><p>${r.bonus ? '✔ الفريق الثاني خمّن الاتجاه صح (+1)' : 'الفريق الثاني ما أصاب الاتجاه'}</p></div><div class="cta">${B('التالي ▶', 'next', null, 'dark big')}</div>`;
+  }
+  return h;
+};

@@ -113,3 +113,27 @@ R.player.charades = (v) => {
 
 R.player.sinjim = () => follow();
 R.player.fawazeer = () => follow();
+
+R.player.wavelength = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') return pmsg('انتظر الهوست يبدأ…');
+  let h = `<div class="chips">${chip(esc(v.teamName), tcls(v.team))}${chip('المرشد: ' + esc(v.hinter || ''))}${chip(v.pts[0] + ' : ' + v.pts[1])}</div>`;
+  if (ph === 'over') return h + pmsg('🏆 فاز ' + esc(v.teams[v.winner]), '', 'y');
+  if (v.isHinter && (ph === 'clue' || ph === 'guess')) {
+    return h + dialSVG(v) + pmsg('أنت المرشد 🤫', 'الهدف هو المنطقة الملونة. أعطِ فريقك تلميح قصير بصوتك (كلمة إلى ٣) بدون ذكر أرقام أو يمين/يسار', 'o') + (ph === 'clue' ? '' : '<small>المؤشر ثُبّت</small>');
+  }
+  if (ph === 'clue') {
+    h += dialSVG({ ...v, goal: undefined });
+    if (v.canMove) h += `<div class="actbtns">${B('◀ ◀', 'move', { d: -8 }, 'ghost big')}${B('◀', 'move', { d: -2 }, 'ghost big')}${B('▶', 'move', { d: 2 }, 'ghost big')}${B('▶ ▶', 'move', { d: 8 }, 'ghost big')}</div><div class="cta">${B('🔒 تثبيت', 'lock', null, 'dark big')}</div>`;
+    else h += pmsg(v.myTeam === v.team ? 'فريقك يحرّك المؤشر' : 'فريق المرشد يختار…', 'استمع للتلميح', 'p');
+    return h;
+  }
+  if (ph === 'guess') {
+    h += dialSVG({ ...v, goal: undefined, locked: true });
+    if (v.canGuess) h += `<div class="panel"><h4>الهدف يمين أو يسار المؤشر؟ ${v.guess ? chip(v.guess === 'R' ? 'يمين ▶' : '◀ يسار') : ''}</h4></div><div class="actbtns">${B('◀ يسار', 'guess', { side: 'L' }, 'ghost big')}${B('يمين ▶', 'guess', { side: 'R' }, 'ghost big')}</div>`;
+    else h += pmsg('تم التثبيت 🔒', 'الفريق الثاني يخمّن الاتجاه', 'p');
+    return h;
+  }
+  const r = v.res;
+  return h + dialSVG({ ...v, locked: true }) + pmsg(r.pts ? '+' + r.pts + ' نقاط!' : 'ما أصابوا الهدف', r.bonus ? 'والفريق الثاني أصاب الاتجاه (+1)' : '', r.pts ? 't' : 'k');
+};

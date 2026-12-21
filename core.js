@@ -19,6 +19,7 @@ const GAMES = [
   { id: 'charades', name: 'ولا كلمة', desc: 'مثّل اللي على جوالك وفريقك يخمّن، بس ولا كلمة!', tags: ['فرق أو فردي', 'تمثيل'], cls: 'o', ic: 'mute' },
   { id: 'sinjim', name: 'سين جيم', desc: 'لوحة فئات ونقاط ووسائل مساعدة. فريقين يتنافسون.', tags: ['فريقين', 'الهوست يدير'], cls: 'k', ic: 'grid' },
   { id: 'fawazeer', name: 'فوازير', desc: 'ست فقرات متنوعة، والهوست يدخل أسماء المشاركين.', tags: ['الهوست يدير', '٦ فقرات'], cls: 'b', ic: 'star' },
+  { id: 'wavelength', name: 'على نفس الموجة', desc: 'المرشد يشوف الهدف المخفي، وفريقه يوجّه المؤشر لنفس الموجة.', tags: ['فريقين', 'جوالات'], cls: 'g', ic: 'dial' },
 ];
 const gmeta = (id) => GAMES.find((g) => g.id === id) || {};
 
@@ -30,6 +31,7 @@ const IC = {
   ban: '<svg viewBox="0 0 120 90"><path d="M8 10h66a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8H44l-16 14V52H8a8 8 0 0 1-8-8V18a8 8 0 0 1 8-8z" fill="#fff" stroke="#1a1625" stroke-width="5" stroke-linejoin="round"/><circle cx="22" cy="31" r="5" fill="#1a1625"/><circle cx="40" cy="31" r="5" fill="#1a1625"/><circle cx="90" cy="56" r="22" fill="#ff4d6d" stroke="#1a1625" stroke-width="5"/><rect x="76" y="52" width="28" height="9" rx="3" fill="#fff"/></svg>',
   mute: '<svg viewBox="0 0 120 90"><circle cx="48" cy="48" r="34" fill="#fff" stroke="#1a1625" stroke-width="5"/><path d="M32 42q6-6 12 0M54 42q6-6 12 0" fill="none" stroke="#1a1625" stroke-width="4" stroke-linecap="round"/><rect x="42" y="52" width="12" height="24" rx="6" fill="#ffc43d" stroke="#1a1625" stroke-width="4"/><rect x="84" y="8" width="30" height="24" rx="6" fill="#d6304a" stroke="#1a1625" stroke-width="4"/><path d="M93 15l12 10M105 15l-12 10" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>',
   grid: '<svg viewBox="0 0 120 90"><rect x="8" y="8" width="104" height="74" rx="10" fill="#fff" stroke="#1a1625" stroke-width="5"/><path d="M8 34h104M43 8v74M78 8v74" stroke="#1a1625" stroke-width="4"/><text x="26" y="62" text-anchor="middle" font-size="15" font-weight="800" fill="#d6304a" font-family="sans-serif">٢٠٠</text><text x="60" y="62" text-anchor="middle" font-size="15" font-weight="800" fill="#d6304a" font-family="sans-serif">٤٠٠</text><text x="95" y="62" text-anchor="middle" font-size="15" font-weight="800" fill="#d6304a" font-family="sans-serif">٦٠٠</text></svg>',
+  dial: '<svg viewBox="0 0 120 90"><path d="M10 78a50 50 0 0 1 100 0z" fill="#fff" stroke="#1a1625" stroke-width="5" stroke-linejoin="round"/><path d="M60 78L36 38a50 50 0 0 1 24-14z" fill="#ffc43d" stroke="#1a1625" stroke-width="3"/><path d="M60 78L88 22" stroke="#d6304a" stroke-width="6" stroke-linecap="round"/><circle cx="60" cy="78" r="7" fill="#1a1625"/></svg>',
   star: '<svg viewBox="0 0 120 90"><path d="M60 6l14 28 31 4-22 22 5 31-28-15-28 15 5-31L15 38l31-4z" fill="#ffc43d" stroke="#1a1625" stroke-width="5" stroke-linejoin="round"/></svg>',
 };
 
@@ -250,7 +252,7 @@ function renderLanding() {
   <section class="sugg"><h2 class="sec">💡 عندك اقتراح؟</h2>
     <form id="sgf" autocomplete="off"><textarea id="sgt" maxlength="500" rows="3" placeholder="اقترح لعبة، سؤال، أو أي فكرة تحسّن الموقع…"></textarea>
     <div class="sgrow"><input id="sgn" maxlength="30" placeholder="اسمك (اختياري)"><button class="btn dark" type="submit">إرسال</button></div><p id="sgm" class="sgm"></p></form></section>
-  <footer class="foot"><p>شاشة العرض؟ افتح <b>رابط الشاشة</b> من صفحة المضيف أو امسح الـQR</p><div class="credit">تطوير فجر · فقرة الفوازير لبو عمر</div></footer></main>`;
+  <footer class="foot"><p>شاشة العرض؟ افتح <b>رابط الشاشة</b> من صفحة المضيف أو امسح الـQR</p><div class="credit">تطوير فجر · فقرة الفوازير لبو عمر · اسم «لعّوب» من اختيار فاطمة</div></footer></main>`;
 }
 document.addEventListener('submit', async (e) => {
   if (!e.target || e.target.id !== 'sgf') return;

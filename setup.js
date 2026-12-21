@@ -1,11 +1,12 @@
+// يرتّب الملفات في مجلداتها إذا انرفعت كلها في مكان واحد (مثلاً من الجوال)
 const fs = require('fs'), path = require('path');
 const root = __dirname;
-const games = ['charades', 'fawazeer', 'mafia', 'outsider', 'sinjim', 'taboo', 'top10'];
+const games = ['charades', 'fawazeer', 'mafia', 'outsider', 'sinjim', 'taboo', 'top10', 'wavelength'];
 const dest = f => {
-  const n = path.basename(f, path.extname(f)), e = path.extname(f);
+  const [n, e] = [path.basename(f, path.extname(f)), path.extname(f)];
   if (e === '.js' && games.includes(n)) return 'games';
   if (f === 'util.js' || f === 'content.js') return 'lib';
-  if (['build-content.js', 'test.js', 'ui-check.js'].includes(f)) return 'tools';
+  if (f === 'build-content.js' || f === 'test.js' || f === 'ui-check.js') return 'tools';
   if (['core.js', 'games-host.js', 'games-host2.js', 'games-player.js', 'games-screen.js', 'icon.svg', 'index.html', 'style.css'].includes(f)) return 'public';
   if (e === '.txt' && games.includes(n)) return 'content/src';
   if (e === '.json' && games.includes(n)) return 'content';

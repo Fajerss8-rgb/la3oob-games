@@ -154,6 +154,7 @@ R.host.fawazeer = (v) => {
       h += `<div class="panel res"><h3>${s.awardName ? '✔ ' + esc(s.awardName) + ' +' + s.gain : 'ما أحد جاوب'}</h3><p>الإجابة: <b>${esc(s.a)}</b></p></div><div class="cta">${B('التالي ▶', 'next', null, 'dark big')}</div>`;
     }
   }
-  h += `<div class="rowbtns sm">${B('تخطي الفقرة', 'advance', null, 'ghost sm', 'data-confirm="تخطي بقية هذه الفقرة؟"')}${B('إنهاء وعرض النتيجة', 'finishNow', null, 'ghost sm', 'data-confirm="إنهاء اللعبة وعرض الفائز؟"')}</div>`;
+  const lockSeg = seg === 'letters' && s.step === 'play';
+  h += `<div class="rowbtns sm">${lockSeg ? '' : B('تخطي الفقرة', 'advance', null, 'ghost sm', 'data-confirm="تخطي بقية هذه الفقرة؟"')}${B('إنهاء وعرض النتيجة', 'finishNow', null, 'ghost sm', 'data-confirm="إنهاء اللعبة وعرض الفائز؟"')}</div>`;
   return h;
 };

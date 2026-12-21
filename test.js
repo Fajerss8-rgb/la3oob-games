@@ -163,6 +163,7 @@ class Cl {
   await host.act('startGame', { game: 'fawazeer' }); await sleep(40);
   for (const n of ['ريم', 'سعد', 'نورة']) await host.act('addPart', { name: n });
   ok(host.g.counts.qa === 3 && host.g.counts.five === 6, 'العدد تلقائي: أسئلة=N والخمس ثواني=2N');
+  await host.act('cfg', { lettersRounds: 2 });
   await host.act('begin'); await sleep(50);
   ok(host.g.seg === 'qa' && host.g.s.q && host.g.s.a, 'الهوست يرى السؤال والجواب');
   ok(scr.g.s.a === undefined, 'الشاشة لا ترى الجواب');
@@ -195,6 +196,8 @@ class Cl {
   ok(host.g.seg === 'letters' && /تصفير/.test(host.g.notice || ''), 'تحدي الحروف يصفّر النقاط: ' + host.g.notice);
   ok(host.S.scores.filter((s) => s.pts === 2).length >= 1, 'المتصدر يبدأ بـ +2');
   const L = host.g.s;
+  await host.act('advance'); await sleep(30);
+  ok(host.g.seg === 'letters' && host.g.s.word === L.word, 'لا يمكن تخطي تحدي الحروف قبل تكوين الكلمة');
   ok(scr.g.s.slots.every((x) => x === null) && scr.g.s.word === undefined, 'الحروف مخفية في البداية والكلمة مخفية عن الشاشة');
   ok(L.hint && L.a && L.q && L.word.length === 3 && L.word[0] === L.hint, 'السؤال الأول لحرف الكلمة الأول: ' + L.word + ' / ' + L.hint);
   ok(scr.g.s.a === undefined && scr.g.s.word === undefined, 'جواب السؤال والكلمة مخفيان عن الشاشة');
@@ -223,6 +226,32 @@ class Cl {
   await host.act('award', { pid: pid1 }); await sleep(30);
   await host.act('finishNow'); await sleep(40);
   ok(host.g.phase === 'final' && scr.g.winners.length >= 1, 'لوحة الفائز: ' + scr.g.winners.join('،'));
+
+  // ===== على نفس الموجة =====
+  console.log('على نفس الموجة');
+  await host.act('endGame'); await sleep(30);
+  await host.act('startGame', { game: 'wavelength' }); await host.act('autoTeams'); await host.act('start'); await sleep(60);
+  const W = host.g;
+  ok(W.phase === 'clue' && W.goal >= 8 && W.goal <= 92 && W.ends.length === 2, 'الهوست يرى الهدف وطرفي البطاقة');
+  ok(scr.g.goal === undefined, 'الشاشة لا ترى الهدف قبل الكشف');
+  const hp = ps.find((p) => p.pi.pid === W.hinterId);
+  const mate = ps.find((p) => p.pi.pid !== W.hinterId && host.S.players.find((x) => x.id === p.pi.pid).team === W.team);
+  const opp = ps.find((p) => host.S.players.find((x) => x.id === p.pi.pid).team === 1 - W.team);
+  ok(hp.g.goal === W.goal, 'المرشد يرى الهدف');
+  if (mate) ok(mate.g.goal === undefined && mate.g.canMove, 'زميل المرشد لا يرى الهدف ويقدر يحرّك');
+  if (opp) ok(opp.g.goal === undefined && !opp.g.canMove, 'الفريق الثاني لا يرى الهدف ولا يحرّك');
+  if (mate) { await mate.act('move', { d: 8 }); await sleep(30); ok(host.g.pos === 58 && scr.g.pos === 58, 'تحريك المؤشر يظهر على الشاشة'); }
+  if (opp) { await opp.act('move', { d: 8 }); await sleep(30); ok(host.g.pos === (mate ? 58 : 50), 'الفريق الثاني ما يقدر يحرّك'); }
+  await host.act('lock'); await sleep(30);
+  ok(host.g.phase === 'guess' && scr.g.goal === undefined, 'تثبيت والهدف ما زال مخفياً');
+  const side = host.g.goal > host.g.pos ? 'R' : 'L';
+  await host.act('guess', { side }); await host.act('reveal'); await sleep(30);
+  const rs = host.g.res, tt = host.g.team;
+  ok(scr.g.goal === host.g.goal && rs.bonus === 1, 'الكشف يظهر الهدف والتخمين الصحيح = +1');
+  ok(host.S.scores.find((x) => x.id === 't' + (1 - tt)).pts === 1, 'نقطة الفريق الثاني');
+  await host.act('adj', { id: 't' + tt, d: 20 }); await host.act('next'); await sleep(40);
+  ok(host.g.phase === 'over' && host.g.winner === tt, 'اللعبة تنتهي عند الوصول للهدف');
+  await host.act('endGame'); await sleep(30);
 
   // ===== المزامنة وإعادة الاتصال =====
   console.log('إعادة الاتصال');

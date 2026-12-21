@@ -10,7 +10,7 @@ G.init = () => ({
   type: 'fawazeer', stamp: 0, phase: 'setup', seg: null, parts: [],
   cfg: {
     on: { qa: true, mind: true, five: true, thirty: true, letters: true, images: true },
-    mindRounds: 3, thirtyRounds: 3, lettersRounds: 2, imagesRounds: 4, wordPts: 2,
+    mindRounds: 3, thirtyRounds: 3, lettersRounds: 1, imagesRounds: 4, wordPts: 2,
     qaPts: 1, fivePts: 1, mindPts: 2, imgPts: 2, letterPts: 2, lead: 2,
   },
   scores: [], s: null, notice: null,
@@ -123,6 +123,7 @@ G.act = (room, c, m) => {
     }
     case 'advance': {
       if (g.phase !== 'seg' && g.phase !== 'segBreak') return;
+      if (g.phase === 'seg' && g.seg === 'letters' && g.s && g.s.step === 'play') return; // لازم أحد يكوّن الكلمة
       const nx = nextEnabled(g);
       if (!nx) { g.phase = 'final'; g.stamp++; g.s = null; U.clearTimer(room); return; }
       beginSeg(room, g, nx);

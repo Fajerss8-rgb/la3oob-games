@@ -12,6 +12,7 @@ const GAMES = {
   top10: require('./games/top10'),
   mafia: require('./games/mafia'),
   taboo: require('./games/taboo'),
+  wavelength: require('./games/wavelength'),
   charades: require('./games/charades'),
   sinjim: require('./games/sinjim'),
   fawazeer: require('./games/fawazeer'),
