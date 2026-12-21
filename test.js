@@ -297,6 +297,14 @@ for (const f of require('fs').readdirSync(require('path').join(__dirname, '..', 
   lv.ws.send(JSON.stringify({ t: 'leave' })); await sleep(60);
   ok(host.S.players.length === nBefore - 1 && !host.S.players.find((p) => p.name === 'خارج'), 'اللاعب يطلع من الغرفة وينحذف');
 
+  // ===== خروج الهوست وإغلاق الغرفة =====
+  const h2 = new Cl('host'); await h2.open(port);
+  const p2 = new Cl('player', { code: h2.info.code, name: 'لاعب' }); await p2.open(port);
+  h2.ws.send(JSON.stringify({ t: 'closeRoom' })); await sleep(80);
+  ok(p2.err && p2.err.code === 'nocode', 'الهوست يغلق الغرفة واللاعبون يُبلَّغون');
+  const p3 = new Cl('player', { code: h2.info.code, name: 'متأخر' }); await p3.open(port);
+  ok(p3.err && p3.err.code === 'nocode', 'الغرفة المغلقة ما تقبل أحد');
+
   // ===== المزامنة وإعادة الاتصال =====
   console.log('إعادة الاتصال');
   const p0 = ps[0]; const tok = p0.pi.token; const pid = p0.pi.pid;

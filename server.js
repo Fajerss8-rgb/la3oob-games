@@ -193,6 +193,19 @@ function onAct(ws, m) {
   push(room);
 }
 
+function onClose(ws) {
+  const c = ws.meta;
+  if (!c || !c.room || c.role !== 'host') return;
+  const room = c.room;
+  U.clearTimer(room);
+  rooms.delete(room.code);
+  for (const cl of [...room.clients]) {
+    if (cl === ws) continue;
+    try { cl.send(JSON.stringify({ t: 'err', m: 'الهوست أنهى الغرفة', code: 'nocode' })); } catch (e) {}
+  }
+  ws.meta = null;
+}
+
 function onLeave(ws) {
   const c = ws.meta;
   if (!c || !c.room || c.role !== 'player' || !c.pid) return;
@@ -309,6 +322,7 @@ wss.on('connection', (ws) => {
     if (m.t === 'bell') return onBell(ws);
     if (m.t === 'act') return onAct(ws, m);
     if (m.t === 'leave') return onLeave(ws);
+    if (m.t === 'closeRoom') return onClose(ws);
   });
   ws.on('close', () => {
     const c = ws.meta;

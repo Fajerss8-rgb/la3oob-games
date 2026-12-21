@@ -250,6 +250,16 @@ const LOCAL = {
     history.replaceState(null, '', '/');
     renderLanding();
   },
+  hostLeave() {
+    if (!confirm('تطلع وتغلق الغرفة؟ اللاعبون بيطلعون منها.')) return;
+    try { send({ t: 'closeRoom' }); } catch (e) {}
+    store.del('lw_host');
+    helloMsg = null; S = null;
+    try { ws.onclose = null; ws.close(); } catch (e) {}
+    document.body.classList.remove('off');
+    history.replaceState(null, '', '/');
+    renderLanding();
+  },
   newRoom() { store.del('lw_host'); location.reload(); },
 };
 
@@ -334,6 +344,7 @@ function hostPage() {
     <div class="code">الغرفة <b>${S.code}</b></div>
     <a class="btn ghost sm" target="_blank" href="/screen/${S.code}">🖥 شاشة البث</a>
     ${bellStrip()}
+    <button class="btn ghost sm" data-a="local" data-fn="hostLeave">🚪 خروج</button>
     ${g ? `<button class="btn ghost sm ${S.showScores ? 'on' : ''}" data-a="showScores" data-p='{"on":${!S.showScores}}'>📊 ${S.showScores ? 'إخفاء النقاط' : 'عرض النقاط'}</button>
     <button class="btn ghost sm" data-confirm="إنهاء اللعبة والرجوع للقائمة؟" data-a="endGame">⏹ إنهاء</button>` : ''}
   </header>`;
