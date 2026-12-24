@@ -168,3 +168,26 @@ R.screen.blacknight = (v) => {
   }
   return tvHead(chip('الليلة ' + v.night) + chip('أحياء ' + v.aliveN)) + `<div class="tvbody">${b}</div>`;
 };
+
+R.screen.fibs = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') return tvHead() + `<div class="tvbody">${wait('الهوست يجهّز اللعبة…')}</div>`;
+  if (ph === 'over') return tvHead() + `<div class="tvbody"><h2 class="tvbig">انتهت اللعبة 🏁</h2><div class="rtab tv">${sortedScores().map((s, i) => `<div class="rrow"><span>${i + 1}. ${esc(s.name)}</span><b>${s.pts}</b></div>`).join('')}</div></div>`;
+  let b = fbQ(v.q, true);
+  if (ph === 'write') b += `<h2 class="tvbig">اكتبوا كذبة تخدع الباقين 🤥</h2><div class="tvbig"><b>${v.written}</b> / ${v.n}</div>`;
+  if (ph === 'pick') b += `<h2 class="tvbig">مين الجواب الصح؟ اختاروا من جوالاتكم</h2><div class="tvbig"><b>${v.picked}</b> / ${v.n}</div>`;
+  if (ph === 'reveal') b += fbRes(v, true);
+  return tvHead(chip('جولة ' + v.round + '/' + v.rounds)) + `<div class="tvbody">${b}</div>`;
+};
+
+R.screen.story = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') return tvHead() + `<div class="tvbody">${wait('الهوست يجهّز اللعبة…')}</div>`;
+  if (ph === 'over') return tvHead() + `<div class="tvbody"><h2 class="tvbig">انتهت اللعبة</h2><div class="rtab tv">${sortedScores().map((s, i) => `<div class="rrow"><span>${i + 1}. ${esc(s.name)}</span><b>${s.pts}</b></div>`).join('')}</div></div>`;
+  let b = `<div class="stq xl">${esc(v.q)}</div>`;
+  if (ph === 'write') b += `<h2 class="tvbig">اكتبوا إجاباتكم من الجوال</h2><div class="tvbig"><b>${v.written}</b> / ${v.n}</div>`;
+  if (ph === 'vote') b += `<div>${v.answers.map((a) => `<div class="strow xl"><b>${esc(a.text)}</b></div>`).join('')}</div><h2>صوّتوا على أضحك إجابة (${v.voted}/${v.n})</h2>`;
+  if (ph === 'guess') b += `<div class="stq xl">${esc(v.topText)}</div><h2 class="tvbig">مين كتب هذي؟ (${v.guessed}/${v.n - 1})</h2>`;
+  if (ph === 'reveal') b += stRes(v, true);
+  return tvHead(chip('جولة ' + v.round + '/' + v.rounds)) + `<div class="tvbody">${b}</div>`;
+};

@@ -328,6 +328,50 @@ for (const f of require('fs').readdirSync(require('path').join(__dirname, '..', 
   ok(host.g.phase === 'day' || host.g.phase === 'over', 'الليلة الثانية تُحسم');
   await host.act('endGame'); await sleep(30);
 
+  // ===== أحلى كذبة =====
+  console.log('أحلى كذبة');
+  await host.act('startGame', { game: 'fibs' }); await host.act('cfg', { rounds: 1 }); await host.act('start'); await sleep(60);
+  ok(host.g.phase === 'write' && host.g.truth && scr.g.truth === undefined, 'الجواب الصح مخفي عن الشاشة');
+  ok(ps.every((p) => p.g.truth === undefined && p.g.q), 'اللاعبون يرون الجملة بدون الجواب');
+  await ps[0].act('fake', { text: host.g.truth }); await sleep(30);
+  ok(ps[0].g.rejected === true && host.g.written === 0, 'الجواب الصح مرفوض ككذبة');
+  for (let i = 0; i < ps.length; i++) await ps[i].act('fake', { text: i < 2 ? 'نفس الكذبة' : 'كذبة ' + i }); await sleep(60);
+  ok(host.g.phase === 'pick' && host.g.optsN === 6, 'الكذبتان المتطابقتان تُدمجان: كذبة مدمجة + ٤ كذبات + الصح = ٦ خيارات');
+  ok(ps[0].g.opts.length === 5 && !ps[0].g.opts.some((o) => o.text === 'نفس الكذبة'), 'اللاعب لا يرى كذبته');
+  ok(scr.g.res === undefined, 'الشاشة لا ترى المؤلفين قبل الكشف');
+  const truthOpt = ps[5].g.opts.find((o) => o.text === host.g.truth);
+  for (let i = 0; i < ps.length; i++) {
+    const o = i === 5 ? truthOpt : ps[i].g.opts.find((x) => x.text !== host.g.truth);
+    await ps[i].act('pick', { opt: o.id });
+  }
+  await sleep(60);
+  ok(host.g.phase === 'reveal' && scr.g.res.some((r) => r.truth) && host.S.scores.reduce((a, s) => a + s.pts, 0) > 0, 'الكشف وتوزيع النقاط');
+  ok(host.S.scores.find((s) => s.id === ps[5].pi.pid).pts >= 2, 'من أصاب الجواب ياخذ نقطتين');
+  await host.act('next'); await sleep(30);
+  ok(host.g.phase === 'over', 'النهاية بعد آخر جولة');
+  await host.act('endGame'); await sleep(30);
+
+  // ===== وش القصة؟ =====
+  console.log('وش القصة؟');
+  await host.act('startGame', { game: 'story' }); await host.act('cfg', { rounds: 1 }); await host.act('start'); await sleep(60);
+  ok(host.g.phase === 'write' && ps.every((p) => p.g.q), 'الجميع يرون السؤال');
+  for (let i = 0; i < ps.length; i++) await ps[i].act('ans', { text: 'إجابة ' + i }); await sleep(60);
+  ok(host.g.phase === 'vote' && scr.g.answers.length === 6 && !JSON.stringify(scr.g).includes('"by"'), 'الإجابات تظهر بدون أسماء');
+  ok(ps[0].g.answers.length === 5 && !ps[0].g.answers.some((a) => a.text === 'إجابة 0'), 'اللاعب لا يصوّت لنفسه');
+  for (let i = 0; i < ps.length; i++) { const o = ps[i].g.answers.find((a) => a.text === (i === 3 ? 'إجابة 5' : 'إجابة 3')); await ps[i].act('vote', { target: o.id }); }
+  await sleep(60);
+  ok(host.g.phase === 'guess' && host.g.topText === 'إجابة 3', 'أكثر إجابة أصواتاً تنتقل للتخمين');
+  ok(scr.g.topBy === undefined && ps[3].g.isAuthor === true && !ps[0].g.isAuthor, 'الكاتب مخفي والكاتب نفسه يعرف');
+  const authorId = ps[3].pi.pid;
+  for (let i = 0; i < ps.length; i++) if (i !== 3) await ps[i].act('guess', { target: i < 2 ? authorId : ps[(i + 1) % 6 === 3 ? 4 : (i + 1) % 6].pi.pid });
+  await sleep(60);
+  ok(host.g.phase === 'reveal' && scr.g.res.top === ps[3].pi.name && scr.g.res.caught === true, 'الكشف: الكاتب وتخمينات صحيحة');
+  ok(host.S.scores.find((s) => s.id === ps[0].pi.pid).pts === 1, 'من خمّن الكاتب يأخذ نقطة');
+  ok(host.S.scores.find((s) => s.id === authorId).pts === 5, 'الكاتب ياخذ نقطة لكل صوت (٥)');
+  await host.act('next'); await sleep(30);
+  ok(host.g.phase === 'over', 'النهاية');
+  await host.act('endGame'); await sleep(30);
+
   // ===== الخروج من الغرفة =====
   const lv = new Cl('player', { code, name: 'خارج' }); await lv.open(port);
   const nBefore = host.S.players.length;

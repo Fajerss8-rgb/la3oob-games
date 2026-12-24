@@ -290,3 +290,39 @@ R.host.blacknight = (v) => {
   if (ph === 'voteRes') h += `<div class="panel res"><h3>${v.vres.out ? 'أُقصي: ' + esc(v.vres.out) + (v.vres.side === 'T' ? ' 🗡️ كان خائن!' : ' 🕊️ كان مسالم') : 'تعادل، ما أُقصي أحد'}</h3></div><div class="cta">${B('الليلة التالية 🌙', 'next', null, 'dark big')}</div>`;
   return h;
 };
+
+/* ---------- أحلى كذبة ---------- */
+const fbQ = (q, xl) => `<div class="fbq ${xl ? 'xl' : ''}">${esc(q || '').replace('___', '<span style="color:#d6304a">▢▢▢</span>')}</div>`;
+const fbRes = (v, xl) => `<div>${v.res.map((r) => `<div class="fbrow ${r.truth ? 'truth' : ''} ${xl ? 'xl' : ''}"><b>${r.truth ? '✅ ' : ''}${esc(r.text)}</b><small>${r.truth ? 'الجواب الصح' : 'ألّفها: ' + esc(r.by.join('، '))}${r.voters.length ? ' · اختارها: ' + esc(r.voters.join('، ')) : ''}</small></div>`).join('')}<p>${v.gains.map((g) => esc(g.name) + ' +' + g.d).join(' · ')}</p></div>`;
+R.host.fibs = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') {
+    return ghead('', false) + `<div class="panel">${frow('عدد الجولات', sel('rounds', v.cfg.rounds, [[3, 3], [5, 5], [7, 7], [10, 10]]))}<small>بطاقات متاحة: ${v.left}</small>
+      <small>جملة ناقصة كلمة، كل لاعب يكتب جواب كاذب مقنع. بعدين الكل يختار الجواب الصح. +٢ لمن يصيب، و+١ لكل صوت ينخدع بكذبتك.</small></div>${playersBox()}<div class="cta">${B('ابدأ ▶', 'start', null, 'dark big')}</div>`;
+  }
+  let h = ghead(chip('جولة ' + v.round + '/' + v.rounds));
+  if (ph === 'over') return h + `<div class="panel res"><h3>انتهت اللعبة 🏁</h3></div><div class="cta">${B('لعبة جديدة', 'again', null, 'dark big')}</div>`;
+  h += fbQ(v.q) + `<small>الجواب الصح (للهوست فقط): <b>${esc(v.truth)}</b></small>`;
+  if (ph === 'write') h += `<div class="panel res"><h3>كتبوا ${v.written}/${v.n}</h3></div><div class="cta">${B('كفاية، ابدأ الاختيار', 'forcePick', null, 'ghost')}</div>`;
+  if (ph === 'pick') h += `<div class="panel res"><h3>اختاروا ${v.picked}/${v.n}</h3></div><div class="cta">${B('اكشف الحين', 'forceReveal', null, 'ghost')}</div>`;
+  if (ph === 'reveal') h += fbRes(v) + `<div class="cta">${B(v.round >= v.rounds ? 'النتيجة النهائية ▶' : 'الجولة التالية ▶', 'next', null, 'dark big')}</div>`;
+  return h;
+};
+
+/* ---------- وش القصة؟ ---------- */
+const stRes = (v, xl) => `<div>${v.res.list.map((r) => `<div class="strow ${r.top ? 'top' : ''} ${xl ? 'xl' : ''}"><b>${esc(r.text)}</b><small>${esc(r.by)} · ${r.votes} صوت${r.top ? ' · أفضل إجابة' : ''}</small></div>`).join('')}<p>${v.res.caught ? 'خمّنوا الكاتب: ' + esc(v.res.guessers.join('، ')) : 'ما أحد عرف الكاتب، ' + esc(v.res.top) + ' ياخذ نقاط التمويه'}</p><p>${v.res.gains.map((g) => esc(g.name) + ' +' + g.d).join(' · ')}</p></div>`;
+R.host.story = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') {
+    return ghead('', false) + `<div class="panel">${frow('عدد الجولات', sel('rounds', v.cfg.rounds, [[3, 3], [5, 5], [7, 7], [10, 10]]))}<small>بطاقات متاحة: ${v.left}</small>
+      <small>سؤال مفتوح، الكل يكتب إجابته سراً. تنعرض بدون أسماء ويصوتون على أضحكها (+١ لكل صوت). بعدها يخمّنون مين كتب أفضل إجابة (+١ للمصيب، وإذا ما أحد عرف الكاتب ياخذ +٢).</small></div>${playersBox()}<div class="cta">${B('ابدأ ▶', 'start', null, 'dark big')}</div>`;
+  }
+  let h = ghead(chip('جولة ' + v.round + '/' + v.rounds));
+  if (ph === 'over') return h + `<div class="panel res"><h3>انتهت اللعبة</h3></div><div class="cta">${B('لعبة جديدة', 'again', null, 'dark big')}</div>`;
+  h += `<div class="stq">${esc(v.q)}</div>`;
+  if (ph === 'write') h += `<div class="panel res"><h3>كتبوا ${v.written}/${v.n}</h3></div><div class="cta">${B('كفاية، ابدأ التصويت', 'forceVote', null, 'ghost')}</div>`;
+  if (ph === 'vote') h += `<div class="panel res"><h3>التصويت ${v.voted}/${v.n}</h3></div><div class="cta">${B('أنهِ التصويت', 'forceGuess', null, 'ghost')}</div>`;
+  if (ph === 'guess') h += `<div class="stq">${esc(v.topText)}</div><div class="panel res"><h3>التخمين ${v.guessed}/${v.n - 1}</h3><p>الكاتب (للهوست فقط): ${esc(v.topBy)}</p></div><div class="cta">${B('اكشف الحين', 'forceReveal', null, 'ghost')}</div>`;
+  if (ph === 'reveal') h += stRes(v) + `<div class="cta">${B(v.round >= v.rounds ? 'النتيجة النهائية ▶' : 'الجولة التالية ▶', 'next', null, 'dark big')}</div>`;
+  return h;
+};

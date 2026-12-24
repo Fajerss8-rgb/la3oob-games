@@ -1,7 +1,7 @@
 // يرتّب الملفات في مجلداتها إذا انرفعت كلها في مكان واحد (مثلاً من الجوال)
 const fs = require('fs'), path = require('path');
 const root = __dirname;
-const games = ['charades', 'fawazeer', 'mafia', 'outsider', 'sinjim', 'taboo', 'top10', 'wavelength', 'atrash', 'blacknight'];
+const games = ['charades', 'fawazeer', 'mafia', 'outsider', 'sinjim', 'taboo', 'top10', 'wavelength', 'atrash', 'blacknight', 'fibs', 'story'];
 const dest = f => {
   const [n, e] = [path.basename(f, path.extname(f)), path.extname(f)];
   if (e === '.js' && games.includes(n)) return 'games';

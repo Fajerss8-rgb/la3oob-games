@@ -22,6 +22,8 @@ const GAMES = [
   { id: 'wavelength', name: 'على نفس الموجة', desc: 'المرشد يشوف الهدف المخفي، وفريقه يوجّه المؤشر لنفس الموجة.', tags: ['فريقين', 'جوالات'], cls: 'g', ic: 'dial' },
   { id: 'atrash', name: 'مين الأطرش', desc: 'الكل يجاوب نفس السؤال إلا واحد جاه سؤال ثاني. اكشفوا الأطرش من إجابته!', tags: ['٣ لاعبين وأكثر', 'جوالات'], cls: 'r', ic: 'ear' },
   { id: 'blacknight', name: 'الليل الأسود', desc: 'مسالمون وخونة: اغتيال بالليل، اتهامات وكشف أوراق بالنهار، وتصويت للإقصاء.', tags: ['٤ لاعبين وأكثر', 'أدوار سرية'], cls: 'n', ic: 'moon' },
+  { id: 'fibs', name: 'أحلى كذبة', desc: 'حقيقة ناقصة كلمة: ألّف جواب كاذب يخدع الباقين، واكشف الجواب الصح.', tags: ['٣ لاعبين وأكثر', 'جوالات'], cls: 'f', ic: 'mask' },
+  { id: 'story', name: 'وش القصة؟', desc: 'سؤال مضحك والكل يكتب إجابته سراً، تصوّتون على أضحكها وتخمّنون مين كتبها.', tags: ['٣ لاعبين وأكثر', 'جوالات'], cls: 's', ic: 'bubble' },
 ];
 const gmeta = (id) => GAMES.find((g) => g.id === id) || {};
 
@@ -36,6 +38,8 @@ const IC = {
   dial: '<svg viewBox="0 0 120 90"><path d="M10 78a50 50 0 0 1 100 0z" fill="#fff" stroke="#1a1625" stroke-width="5" stroke-linejoin="round"/><path d="M60 78L36 38a50 50 0 0 1 24-14z" fill="#ffc43d" stroke="#1a1625" stroke-width="3"/><path d="M60 78L88 22" stroke="#d6304a" stroke-width="6" stroke-linecap="round"/><circle cx="60" cy="78" r="7" fill="#1a1625"/></svg>',
   ear: '<svg viewBox="0 0 120 90"><path d="M44 80c-14 0-22-10-22-24 0-26 14-44 36-44 18 0 30 12 30 28 0 14-10 18-14 26-4 8-8 14-30 14z" fill="#fff" stroke="#1a1625" stroke-width="5" stroke-linejoin="round"/><path d="M52 34c6-6 18-4 18 6 0 8-10 8-10 18" fill="none" stroke="#1a1625" stroke-width="5" stroke-linecap="round"/><circle cx="56" cy="68" r="4" fill="#1a1625"/><text x="100" y="30" font-size="26" font-weight="800" fill="#e0483a" font-family="sans-serif">؟</text></svg>',
   moon: '<svg viewBox="0 0 120 90"><rect x="4" y="4" width="112" height="82" rx="14" fill="#2b2d5b"/><path d="M70 14a32 32 0 1 0 22 52 26 26 0 1 1-22-52z" fill="#ffc43d" stroke="#f6ecda" stroke-width="3"/><path d="M24 70l8-14 8 14z" fill="#e0344a"/><circle cx="96" cy="24" r="3" fill="#f6ecda"/><circle cx="84" cy="40" r="2" fill="#f6ecda"/></svg>',
+  mask: '<svg viewBox="0 0 120 90"><path d="M14 22c20-10 72-10 92 0 0 36-14 60-46 62C28 82 14 58 14 22z" fill="#fff" stroke="#1a1625" stroke-width="5" stroke-linejoin="round"/><path d="M32 38c6-6 16-6 22 0M66 38c6-6 16-6 22 0" fill="none" stroke="#1a1625" stroke-width="5" stroke-linecap="round"/><path d="M38 62c12 10 32 10 44 0" fill="none" stroke="#e0344a" stroke-width="5" stroke-linecap="round"/></svg>',
+  bubble: '<svg viewBox="0 0 120 90"><path d="M16 12h88a8 8 0 0 1 8 8v36a8 8 0 0 1-8 8H56L32 82V64H16a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8z" fill="#fff" stroke="#1a1625" stroke-width="5" stroke-linejoin="round"/><path d="M30 30h60M30 46h38" stroke="#1a1625" stroke-width="6" stroke-linecap="round"/></svg>',
   star: '<svg viewBox="0 0 120 90"><path d="M60 6l14 28 31 4-22 22 5 31-28-15-28 15 5-31L15 38l31-4z" fill="#ffc43d" stroke="#1a1625" stroke-width="5" stroke-linejoin="round"/></svg>',
 };
 
@@ -449,3 +453,36 @@ function playerScores() {
   if (!S.showScores || !S.scores) return '';
   return `<div class="overlay"><div class="card d sbox">${'<h3>النقاط</h3>'}${sortedScores().map((s, i) => `<div class="sline"><span class="rk">${i + 1}</span><span class="nm">${esc(s.name)}</span><span class="pts">${s.pts}</span></div>`).join('')}</div></div>`;
 }
+
+
+/* ---- استبدال الإيموجي بأيقونات الموقع (يشتغل على كل نص يظهر في الصفحة) ---- */
+(function () {
+  const MAP = {"🔔": "bell", "🔒": "lock", "👑": "crown", "🌙": "moon", "☀": "sun", "✔": "check", "✅": "check", "✓": "check", "✖": "cross", "✗": "cross", "❌": "cross", "▶": "right", "◀": "left", "⏰": "timer", "⏱": "timer", "🎯": "target", "🗡": "dagger", "🕊": "dove", "💀": "skull", "🛡": "shield", "👀": "eye", "🕵": "eye", "💬": "chat", "🏁": "flag", "🏆": "crown", "⭐": "star", "🎲": "dice", "📺": "tv", "📱": "phone", "📞": "phone", "🔁": "repeat", "🔄": "repeat", "♾": "infinity", "💣": "bomb", "🎙": "mic", "✂": "scissors", "🎬": "clapper", "🎭": "eye", "🤫": "", "🙉": "", "🤥": "", "🎉": "", "🎩": "", "🧠": "", "🃏": "", "💡": "", "🙂": "", "💛": "", "🖥": "tv", "🚪": "exit", "📊": "chart", "⏹": "stop", "🔊": "sound", "👋": "", "✋": "", "👻": "", "😴": "", "🗣": "chat", "🤔": "", "🚫": "cross", "💉": "", "🗳": "check", "⏭": "right", "🔨": "", "⚙": "gear", "↪": "right", "👁": "eye", "✕": "cross", "🔍": "eye"};
+  const re = new RegExp('(' + Object.keys(MAP).join('|') + ')\\uFE0F?', 'gu');
+  const skip = (n) => { const p = n.parentNode; return !p || /^(SCRIPT|STYLE|TEXTAREA|INPUT)$/.test(p.nodeName); };
+  function fix(t) {
+    if (skip(t)) return;
+    const s = t.nodeValue; re.lastIndex = 0;
+    if (!re.test(s)) return;
+    re.lastIndex = 0;
+    const f = document.createDocumentFragment(); let last = 0, m;
+    while ((m = re.exec(s))) {
+      if (m.index > last) f.appendChild(document.createTextNode(s.slice(last, m.index)));
+      const k = MAP[m[1]];
+      if (k) { const i = document.createElement('i'); i.className = 'ic i-' + k; f.appendChild(i); }
+      last = m.index + m[0].length;
+    }
+    if (last < s.length) f.appendChild(document.createTextNode(s.slice(last)));
+    t.parentNode.replaceChild(f, t);
+  }
+  function walk(n) {
+    if (n.nodeType === 3) return fix(n);
+    if (n.nodeType !== 1) return;
+    const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT), list = [];
+    while (w.nextNode()) list.push(w.currentNode);
+    list.forEach(fix);
+  }
+  new MutationObserver((ms) => { for (const m of ms) { if (m.type === 'characterData') fix(m.target); else m.addedNodes.forEach(walk); } })
+    .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  document.addEventListener('DOMContentLoaded', () => walk(document.body));
+})();

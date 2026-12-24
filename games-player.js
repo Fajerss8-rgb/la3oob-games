@@ -180,3 +180,35 @@ R.player.blacknight = (v) => {
   if (ph === 'vote') return h + (v.flipped.length ? pmsg('🃏 انكشفت: ' + v.flipped.map(esc).join('، '), '', 'o') : '') + board + `<small>صوّت على من تبي تقصيه</small>${opts('vote', v.myVote)}${v.myVote ? `<p>✔ صوّتت لـ ${esc(v.myVote)}</p>` : ''}`;
   return h + pmsg(v.vres.out ? 'أُقصي: ' + esc(v.vres.out) : 'تعادل', v.vres.out ? (v.vres.side === 'T' ? 'كان خائن 🗡️' : 'كان مسالم 🕊️') : '', 'p') + board;
 };
+
+R.player.fibs = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') return pmsg('انتظر الهوست يبدأ…');
+  if (ph === 'over') return pmsg('انتهت اللعبة 🏁', 'تابع الشاشة للنتيجة', 'y');
+  if (!v.inGame) return pmsg('انتظر الجولة الجاية', 'دخلت واللعبة شغالة');
+  let h = `<div class="chips">${chip('جولة ' + v.round + '/' + v.rounds)}</div>` + fbQ(v.q);
+  if (ph === 'write') {
+    return h + (v.rejected ? '<p style="color:#ff8a8a">🚫 هذا الجواب هو الصح! اكتب كذبة ثانية</p>' : '') +
+      `<small>اكتب جواب كاذب يخدع الباقين</small><input id="fbt" class="fbin" maxlength="40" placeholder="كذبتك هنا" value="${esc(v.mine || '')}" autocomplete="off"><button class="btn dark big" data-a="fake" data-in="text:fbt">${v.mine ? 'تعديل' : 'إرسال'}</button>${v.mine ? '<p>✔ وصلت كذبتك، تقدر تعدّلها قبل ما يكمل الباقين</p>' : ''}`;
+  }
+  if (ph === 'pick') {
+    return h + `<small>مين الجواب الصح؟ (كذبتك مو ظاهرة لك)</small><div class="fbopts">${v.opts.map((o) => `<button class="${v.myPick === o.id ? 'sel' : ''}" data-a="pick" data-p='{"opt":"${o.id}"}'>${esc(o.text)}</button>`).join('')}</div>${v.myPick ? '<p>✔ وصل اختيارك</p>' : ''}`;
+  }
+  return h + fbRes(v);
+};
+
+R.player.story = (v) => {
+  const ph = v.phase;
+  if (ph === 'setup') return pmsg('انتظر الهوست يبدأ…');
+  if (ph === 'over') return pmsg('انتهت اللعبة', 'تابع الشاشة للنتيجة', 'y');
+  if (!v.inGame) return pmsg('انتظر الجولة الجاية', 'دخلت واللعبة شغالة');
+  let h = `<div class="chips">${chip('جولة ' + v.round + '/' + v.rounds)}</div><div class="stq">${esc(v.q)}</div>`;
+  if (ph === 'write') return h + `<textarea id="stt" class="stin" maxlength="120" placeholder="اكتب إجابتك (سرّية)">${esc(v.mine || '')}</textarea><button class="btn dark big" data-a="ans" data-in="text:stt">${v.mine ? 'تعديل' : 'إرسال'}</button>${v.mine ? '<p>وصلت إجابتك، تقدر تعدّلها قبل ما يكمل الباقين</p>' : ''}`;
+  if (ph === 'vote') return h + `<small>صوّت على أضحك إجابة (إجابتك مو ظاهرة لك)</small><div class="stopts">${v.answers.map((a) => `<button class="${v.myVote === a.id ? 'sel' : ''}" data-a="vote" data-p='{"target":"${a.id}"}'>${esc(a.text)}</button>`).join('')}</div>${v.myVote ? '<p>وصل صوتك</p>' : ''}`;
+  if (ph === 'guess') {
+    h += `<div class="stq">${esc(v.topText)}</div>`;
+    if (v.isAuthor) return h + pmsg('هذي إجابتك!', 'كانت أفضل إجابة. اتركهم يخمّنون', 'o');
+    return h + `<small>مين كتب هذي الإجابة؟</small><div class="atopts">${v.options.map((o) => `<button class="${v.myGuess === o.id ? 'sel' : ''}" data-a="guess" data-p='{"target":"${o.id}"}'>${esc(o.name)}</button>`).join('')}</div>${v.myGuess ? '<p>وصل تخمينك</p>' : ''}`;
+  }
+  return h + stRes(v);
+};

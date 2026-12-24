@@ -15,6 +15,8 @@ const GAMES = {
   wavelength: require('./games/wavelength'),
   atrash: require('./games/atrash'),
   blacknight: require('./games/blacknight'),
+  fibs: require('./games/fibs'),
+  story: require('./games/story'),
   charades: require('./games/charades'),
   sinjim: require('./games/sinjim'),
   fawazeer: require('./games/fawazeer'),
@@ -254,7 +256,7 @@ function devPage(key) {
   const rows = suggestions.slice().reverse().map((x) => `<div class="s"><div class="m"><b>${escH(x.name || 'بدون اسم')}</b> · ${escH(new Date(x.at).toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh' }))}</div><p>${escH(x.text)}</p>
     <form method="post" action="/dev/del"><input type="hidden" name="key" value="${escH(key)}"><input type="hidden" name="id" value="${x.id}"><button>حذف</button></form></div>`).join('') || '<p class="e">ما فيه اقتراحات بعد.</p>';
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>اقتراحات لعّوب</title>
-<style>body{font-family:system-ui,sans-serif;background:#15111d;color:#f6ecda;margin:0;padding:20px;max-width:720px;margin-inline:auto}h1{color:#ffc43d}.s{background:#1d1829;border:2px solid #3a3150;border-radius:16px;padding:14px;margin:12px 0}.m{opacity:.7;font-size:.85rem}p{white-space:pre-wrap;margin:8px 0;font-size:1.05rem}button{background:#3a3150;color:#f6ecda;border:0;border-radius:10px;padding:6px 14px;font:inherit}.e{opacity:.6}</style></head><body><h1>💡 الاقتراحات (${suggestions.length})</h1>${rows}</body></html>`;
+<style>body{font-family:system-ui,sans-serif;background:#15111d;color:#f6ecda;margin:0;padding:20px;max-width:720px;margin-inline:auto}h1{color:#ffc43d}.s{background:#1d1829;border:2px solid #3a3150;border-radius:16px;padding:14px;margin:12px 0}.m{opacity:.7;font-size:.85rem}p{white-space:pre-wrap;margin:8px 0;font-size:1.05rem}button{background:#3a3150;color:#f6ecda;border:0;border-radius:10px;padding:6px 14px;font:inherit}.e{opacity:.6}</style></head><body><h1>الاقتراحات (${suggestions.length})</h1>${rows}</body></html>`;
 }
 
 // ---------- HTTP ----------
