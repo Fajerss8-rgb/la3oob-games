@@ -469,7 +469,7 @@ function playerScores() {
     while ((m = re.exec(s))) {
       if (m.index > last) f.appendChild(document.createTextNode(s.slice(last, m.index)));
       const k = MAP[m[1]];
-      if (k) { const i = document.createElement('i'); i.className = 'ic i-' + k; f.appendChild(i); }
+      if (k) { const i = document.createElement('i'); i.className = 'ico i-' + k; f.appendChild(i); }
       last = m.index + m[0].length;
     }
     if (last < s.length) f.appendChild(document.createTextNode(s.slice(last)));
