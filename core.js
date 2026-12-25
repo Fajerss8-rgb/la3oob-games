@@ -170,7 +170,7 @@ function connect(hello) {
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function act(a, extra) {
   const o = { t: 'act', a, ...(extra || {}) };
-  if (S && S.game) o.st = S.game.stamp;
+  if (S && S.game && o.as !== 'me') o.st = S.game.stamp;
   send(o);
 }
 
@@ -210,6 +210,8 @@ function collect(el) {
   }
   return p;
 }
+// أزرار لوحة «لعبتك» للمضيف اللاعب تُرسل كأنها من لاعب
+const withMe = (el, p) => { if (el.closest && el.closest('.myplay')) p.as = 'me'; return p; };
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-a]');
   if (!el || el.tagName === 'FORM' || el.disabled) return;
@@ -217,14 +219,14 @@ document.addEventListener('click', (e) => {
   if (a === 'bell') { send({ t: 'bell' }); return; }
   if (a === 'local') { LOCAL[el.dataset.fn] && LOCAL[el.dataset.fn](collect(el)); return; }
   if (el.dataset.confirm && !confirm(el.dataset.confirm)) return;
-  act(a, collect(el));
+  act(a, withMe(el, collect(el)));
   if (el.dataset.clear) { const i = document.getElementById(el.dataset.clear); if (i) { i.value = ''; i.focus(); } }
 });
 document.addEventListener('submit', (e) => {
   const f = e.target.closest('form[data-a]');
   if (!f) return;
   e.preventDefault();
-  act(f.dataset.a, collect(f));
+  act(f.dataset.a, withMe(f, collect(f)));
   if (f.dataset.clear) { const i = document.getElementById(f.dataset.clear); if (i) { i.value = ''; i.focus(); } }
 });
 document.addEventListener('change', (e) => {
@@ -356,8 +358,23 @@ function hostPage() {
   </header>`;
   let body;
   if (!g) body = hostLobby();
-  else body = `<div class="hostgrid"><section>${(R.host[S.gtype] || (() => ''))(g)}</section><aside>${hostScores()}${playersBox()}</aside></div>`;
+  else body = `<div class="hostgrid"><section>${hostPlayBar()}${S.mine ? myPlay() : ''}${(R.host[S.gtype] || (() => ''))(g)}</section><aside>${hostScores()}${playersBox()}</aside></div>`;
   return head + `<main class="hostmain">${body}</main>` + alertModal();
+}
+const HP_GAMES = ['outsider', 'atrash', 'blacknight', 'fibs', 'story'];
+function hostPlayBar() {
+  const g = S.game;
+  if (!g || !HP_GAMES.includes(S.gtype)) return '';
+  const can = ['setup', 'result', 'over'].includes(g.phase);
+  return `<label class="chk hpbar"><input type="checkbox" data-chg="hostPlay" data-key="on" ${S.hostPlays ? 'checked' : ''} ${can ? '' : 'disabled'}> أبي ألعب معهم${can ? '' : ' <small>(يتغيّر بين الجولات)</small>'}</label>`;
+}
+function myPlay() {
+  const f = R.player[S.gtype];
+  if (!f) return '';
+  const saved = S.game; // دوال اللاعب تقرأ S.game مثل جوال اللاعب، فنعطيها نسخة اللاعب مؤقتاً
+  let html = '';
+  try { S.game = S.mine; html = f(S.mine); } finally { S.game = saved; }
+  return `<div class="myplay"><h4 class="mpt">لعبتك أنت (سرّي، لا تعرضها على الشاشة)</h4>${html}</div>`;
 }
 function alertModal() {
   const a = S.alert;

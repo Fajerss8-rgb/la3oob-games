@@ -26,7 +26,7 @@ R.host.outsider = (v) => {
       <div class="cta">${B(ph === 'result' ? 'جولة جديدة ▶' : 'ابدأ الجولة ▶', 'start', null, 'dark big')}<small>${online().length} لاعب متصل (الحد الأدنى ${v.min})</small></div>`;
   }
   let h = ghead(chip('جولة ' + v.round) + chip(esc(v.catName)));
-  h += `<div class="panel secret"><div class="lbl">السالفة</div><div class="big">${esc(v.word)}</div><div class="lbl">برا السالفة</div><div class="big r">${esc(v.outsider)}</div></div>`;
+  if (v.word !== undefined) h += `<div class="panel secret"><div class="lbl">السالفة</div><div class="big">${esc(v.word)}</div><div class="lbl">برا السالفة</div><div class="big r">${esc(v.outsider)}</div></div>`;
   if (ph === 'discuss') h += timer() + `<div class="cta">${B('فتح التصويت', 'openVote', null, 'dark big')}</div>`;
   if (ph === 'vote') {
     h += `<div class="panel"><h4>التصويت: ${v.voted}/${v.total}</h4>${(v.votesList || []).map((x) => `<div class="vl">${esc(x.from)} ← ${esc(x.to)}</div>`).join('') || '<small>لم يصوّت أحد</small>'}</div>
@@ -262,7 +262,7 @@ R.host.atrash = (v) => {
   }
   let h = ghead(chip('جولة ' + v.round + '/' + v.rounds));
   if (ph === 'over') return h + `<div class="panel res"><h3>انتهت اللعبة 🏁</h3><p>النقاط على اليمين</p></div><div class="cta">${B('لعبة جديدة', 'again', null, 'dark big')}</div>`;
-  h += `<div class="panel"><h4>(للهوست فقط)</h4><p>السؤال الأساسي: <b>${esc(v.q || '')}</b></p><p>الأطرش: <b>${esc(v.oddName || '')}</b> — سؤاله: <b>${esc(v.odd || '')}</b></p></div>`;
+  if (v.oddName !== undefined) h += `<div class="panel"><h4>(للهوست فقط)</h4><p>السؤال الأساسي: <b>${esc(v.q || '')}</b></p><p>الأطرش: <b>${esc(v.oddName || '')}</b> — سؤاله: <b>${esc(v.odd || '')}</b></p></div>`;
   if (ph === 'answer') h += `<div class="panel res"><h3>الإجابات ${v.answered}/${v.n}</h3></div><div class="cta">${B('اكشف الإجابات الحين', 'forceReveal', null, 'ghost')}</div>`;
   if (ph === 'reveal') h += atAns(v) + `<div class="cta">${B('افتح التصويت على الأطرش ▶', 'toVote', null, 'dark big')}</div>`;
   if (ph === 'vote') h += atAns(v) + `<div class="panel res"><h3>التصويت ${v.voted}/${v.n}</h3></div><div class="cta">${B('أنهِ التصويت', 'forceVote', null, 'ghost')}</div>`;
@@ -280,7 +280,7 @@ R.host.blacknight = (v) => {
       <small>خونة تقريباً واحد لكل ٤ لاعبين، مع حارس (٥+) ومحقق (٦+). تحتاج ٤ لاعبين بجوالاتهم.</small></div>${playersBox()}<div class="cta">${B('ابدأ ▶', 'start', null, 'dark big')}</div>`;
   }
   let h = ghead(chip('الليلة ' + v.night) + chip('أحياء ' + v.aliveN));
-  h += `<div class="panel"><h4>الأدوار (للهوست فقط)</h4><div class="chips">${(v.roles || []).map((r) => `<span class="pl on ${r.alive ? '' : 'dead'}">${esc(r.name)}: ${r.role}</span>`).join('')}</div></div>`;
+  if (v.roles) h += `<div class="panel"><h4>الأدوار (للهوست فقط)</h4><div class="chips">${(v.roles || []).map((r) => `<span class="pl on ${r.alive ? '' : 'dead'}">${esc(r.name)}: ${r.role}</span>`).join('')}</div></div>`;
   if (ph === 'over') return h + `<div class="panel res"><h3>${v.result.winner === 'peace' ? '🕊️ فاز المسالمون' : '🗡️ فاز الخونة'}</h3></div><div class="cta">${B('لعبة جديدة', 'again', null, 'dark big')}</div>`;
   h += bnPlayers(v);
   if (ph === 'roles') h += `<div class="panel res"><h3>كل لاعب يشوف دوره على جواله 🤫</h3></div><div class="cta">${B('ابدأ الليل 🌙', 'toNight', null, 'dark big')}</div>`;
@@ -302,7 +302,7 @@ R.host.fibs = (v) => {
   }
   let h = ghead(chip('جولة ' + v.round + '/' + v.rounds));
   if (ph === 'over') return h + `<div class="panel res"><h3>انتهت اللعبة 🏁</h3></div><div class="cta">${B('لعبة جديدة', 'again', null, 'dark big')}</div>`;
-  h += fbQ(v.q) + `<small>الجواب الصح (للهوست فقط): <b>${esc(v.truth)}</b></small>`;
+  h += fbQ(v.q) + (v.truth !== undefined ? `<small>الجواب الصح (للهوست فقط): <b>${esc(v.truth)}</b></small>` : '');
   if (ph === 'write') h += `<div class="panel res"><h3>كتبوا ${v.written}/${v.n}</h3></div><div class="cta">${B('كفاية، ابدأ الاختيار', 'forcePick', null, 'ghost')}</div>`;
   if (ph === 'pick') h += `<div class="panel res"><h3>اختاروا ${v.picked}/${v.n}</h3></div><div class="cta">${B('اكشف الحين', 'forceReveal', null, 'ghost')}</div>`;
   if (ph === 'reveal') h += fbRes(v) + `<div class="cta">${B(v.round >= v.rounds ? 'النتيجة النهائية ▶' : 'الجولة التالية ▶', 'next', null, 'dark big')}</div>`;
@@ -322,7 +322,7 @@ R.host.story = (v) => {
   h += `<div class="stq">${esc(v.q)}</div>`;
   if (ph === 'write') h += `<div class="panel res"><h3>كتبوا ${v.written}/${v.n}</h3></div><div class="cta">${B('كفاية، ابدأ التصويت', 'forceVote', null, 'ghost')}</div>`;
   if (ph === 'vote') h += `<div class="panel res"><h3>التصويت ${v.voted}/${v.n}</h3></div><div class="cta">${B('أنهِ التصويت', 'forceGuess', null, 'ghost')}</div>`;
-  if (ph === 'guess') h += `<div class="stq">${esc(v.topText)}</div><div class="panel res"><h3>التخمين ${v.guessed}/${v.n - 1}</h3><p>الكاتب (للهوست فقط): ${esc(v.topBy)}</p></div><div class="cta">${B('اكشف الحين', 'forceReveal', null, 'ghost')}</div>`;
+  if (ph === 'guess') h += `<div class="stq">${esc(v.topText)}</div><div class="panel res"><h3>التخمين ${v.guessed}/${v.n - 1}</h3>${v.topBy ? `<p>الكاتب (للهوست فقط): ${esc(v.topBy)}</p>` : ''}</div><div class="cta">${B('اكشف الحين', 'forceReveal', null, 'ghost')}</div>`;
   if (ph === 'reveal') h += stRes(v) + `<div class="cta">${B(v.round >= v.rounds ? 'النتيجة النهائية ▶' : 'الجولة التالية ▶', 'next', null, 'dark big')}</div>`;
   return h;
 };

@@ -402,6 +402,34 @@ for (const f of require('fs').readdirSync(require('path').join(__dirname, '..', 
   const ids1 = new Set(); // الجولة الثانية على نفس الفئات يجب أن تأخذ أسئلة جديدة
   const q1 = host.g.board.length;
   ok(q1 === 36, 'لوحة جديدة بأسئلة غير مستخدمة');
+
+  // ===== المضيف يلعب =====
+  console.log('المضيف يلعب');
+  await host.act('endGame');
+  await host.act('startGame', { game: 'outsider' });
+  await host.act('hostPlay', { on: true }); await sleep(40);
+  ok(host.S.hostPlays && host.S.me && host.S.me.id === 'host', 'المضيف صار لاعب');
+  ok(host.S.players.some((p) => p.id === 'host') && scr.S.players.some((p) => p.name.startsWith('المضيف')), 'يظهر في قائمة اللاعبين');
+  await host.act('start'); await sleep(60);
+  ok(host.g.phase === 'discuss' && host.g.parts.some((x) => x.id === 'host'), 'دخل الجولة');
+  ok(host.g.word === undefined && host.g.outsider === undefined && host.g.votesList === undefined, 'شاشة المضيف اللاعب بلا أسرار');
+  ok(host.S.mine && (host.S.mine.secret.out || host.S.mine.secret.word), 'عنده سرّه الخاص: ' + JSON.stringify(host.S.mine.secret));
+  await host.act('openVote'); await sleep(40);
+  await host.ws.send(JSON.stringify({ t: 'act', a: 'vote', target: host.g.parts.find((x) => x.id !== 'host').id, as: 'me' })); await sleep(80);
+  ok(host.S.mine.myVote, 'صوّت كلاعب');
+  await host.act('endGame'); await sleep(40);
+  ok(!host.S.players.some((p) => p.id === 'host'), 'ينحذف عند إنهاء اللعبة');
+  await host.act('startGame', { game: 'atrash' }); await sleep(40);
+  ok(!host.S.players.some((p) => p.id === 'host'), 'الخيار لكل لعبة: أطرش غير مفعّل افتراضياً');
+  await host.act('hostPlay', { on: true }); await sleep(40);
+  await host.act('start'); await sleep(60);
+  ok(host.g.odd === undefined && host.g.oddName === undefined && host.g.q === undefined, 'الأطرش: لا أسرار عند المضيف');
+  ok(host.S.mine.myQ, 'يشوف سؤاله: ' + host.S.mine.myQ);
+  await host.ws.send(JSON.stringify({ t: 'act', a: 'answer', target: 'host', as: 'me' })); await sleep(60);
+  ok(host.S.mine.myAns, 'جاوب كلاعب');
+  await host.act('endGame');
+  await host.act('startGame', { game: 'top10' }); await sleep(40);
+  ok(!host.S.players.some((p) => p.id === 'host'), 'ما يدخل ألعاب ما فيها الخيار');
   console.log(fails ? '\nفشل ' + fails : '\nكل الاختبارات نجحت ✔');
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

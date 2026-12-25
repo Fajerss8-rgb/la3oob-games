@@ -41,7 +41,7 @@ function newRoom() {
     code: newCode(), hostToken: U.token(), created: Date.now(), touched: Date.now(),
     players: new Map(), clients: new Set(),
     game: null, gtype: null,
-    used: {}, alert: null,
+    used: {}, alert: null, hostPlay: {},
     bell: { on: false, order: [] },
     showScores: false,
     teams: [{ name: 'الفريق الأصفر' }, { name: 'الفريق الأخضر' }],
@@ -54,6 +54,27 @@ function newRoom() {
 }
 
 // ---------- العرض: كل جهاز يستلم ما يحق له فقط ----------
+// الألعاب التي يقدر المضيف يلعب فيها، وما يُخفى عن شاشته إذا لعب
+const HP_OK = new Set(['outsider', 'atrash', 'blacknight', 'fibs', 'story']);
+const HIDE = {
+  outsider(v) { if (v.phase !== 'result') { delete v.word; delete v.outsider; delete v.votesList; } },
+  atrash(v) { delete v.odd; delete v.oddName; if (v.phase === 'answer') delete v.q; },
+  blacknight(v) { if (v.phase !== 'over') delete v.roles; },
+  fibs(v) { if (v.phase !== 'reveal') delete v.truth; },
+  story(v) { delete v.topBy; },
+};
+const HP_PHASES = new Set(['setup', 'result', 'over']);
+function syncHostPlayer(room, want) {
+  const has = room.players.has('host');
+  if (want && !has) {
+    let name = 'المضيف';
+    for (let k = 2; [...room.players.values()].some((x) => x.name === name); k++) name = 'المضيف ' + k;
+    room.players.set('host', { id: 'host', name, token: null, team: null, on: 1, isHost: true });
+  } else if (!want && has) {
+    room.players.delete('host');
+    if (room.game && room.game.scores) room.game.scores = room.game.scores.filter((x) => x.id !== 'host');
+  }
+}
 function view(room, c) {
   const g = room.game;
   const host = c.role === 'host';
@@ -73,8 +94,15 @@ function view(room, c) {
     if (p) v.me = { id: p.id, name: p.name, team: p.team };
   }
   if (host) v.alert = room.alert;
+  const hp = host && g && room.players.has('host');
+  if (hp) { const p = room.players.get('host'); v.me = { id: 'host', name: p.name, team: p.team }; v.hostPlays = true; }
   if (g) {
     v.game = GAMES[room.gtype].view(room, c) || {};
+    if (hp) {
+      if (HIDE[room.gtype]) HIDE[room.gtype](v.game);
+      v.mine = GAMES[room.gtype].view(room, { role: 'player', pid: 'host', room }) || {};
+      v.mine.stamp = g.stamp; v.mine.timerEnd = g.timerEnd || null; v.mine.timerTotal = g.timerTotal || 0;
+    }
     v.game.stamp = g.stamp;
     v.game.timerEnd = g.timerEnd || null;
     v.game.timerTotal = g.timerTotal || 0;
@@ -133,7 +161,9 @@ function onAct(ws, m) {
   const c = ws.meta;
   if (!c || !c.room) return;
   const room = c.room;
-  const host = c.role === 'host';
+  const asMe = c.role === 'host' && m.as === 'me' && room.players.has('host');
+  const host = c.role === 'host' && !asMe;
+  const cc = asMe ? { role: 'player', pid: 'host', room } : c;
   const g = room.game;
   room.touched = Date.now();
 
@@ -147,11 +177,19 @@ function onAct(ws, m) {
       room.showScores = false;
       room.bell.order = [];
       room.gtype = m.game;
+      syncHostPlayer(room, HP_OK.has(m.game) && !!room.hostPlay[m.game]);
       dayStat().games++; stats.games[m.game] = (stats.games[m.game] || 0) + 1;
       room.game = G.init(room, m.cfg || {});
       room.game.stamp = 0;
     },
+    hostPlay() {
+      if (!g || !HP_OK.has(room.gtype) || !HP_PHASES.has(g.phase)) return;
+      room.hostPlay[room.gtype] = !!m.on;
+      syncHostPlayer(room, !!m.on);
+      U.syncScores(room, g);
+    },
     endGame() {
+      syncHostPlayer(room, false);
       U.clearTimer(room);
       room.game = null; room.gtype = null; room.showScores = false; room.bell.order = [];
     },
@@ -200,7 +238,7 @@ function onAct(ws, m) {
   if (host && m.st !== undefined && m.st !== g.stamp && !(G.free || []).includes(m.a)) {
     return push(room); // ضغطة قديمة/مكررة: نتجاهلها ونعيد المزامنة
   }
-  try { G.act(room, c, m); } catch (e) { console.error('act error', room.gtype, m.a, e); }
+  try { G.act(room, cc, m); } catch (e) { console.error('act error', room.gtype, m.a, e); }
   push(room);
 }
 
