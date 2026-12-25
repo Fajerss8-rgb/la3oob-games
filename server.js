@@ -31,6 +31,11 @@ function newCode() {
   do { c = String(Math.floor(1000 + Math.random() * 9000)); } while (rooms.has(c));
   return c;
 }
+const stats = { since: Date.now(), days: {}, games: {} };
+function dayStat() {
+  const d = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+  return stats.days[d] || (stats.days[d] = { rooms: 0, players: 0, games: 0 });
+}
 function newRoom() {
   const room = {
     code: newCode(), hostToken: U.token(), created: Date.now(), touched: Date.now(),
@@ -44,6 +49,7 @@ function newRoom() {
   };
   room.push = () => push(room);
   rooms.set(room.code, room);
+  dayStat().rooms++;
   return room;
 }
 
@@ -110,6 +116,7 @@ function onHello(ws, m) {
         while ([...room.players.values()].some((x) => x.name === name)) name = base + ' ' + k++;
         p = { id: 'p' + U.token().slice(0, 6), name, token: U.token(), team: null, on: 0 };
         room.players.set(p.id, p);
+        dayStat().players++;
       }
       p.on++;
       meta.pid = p.id;
@@ -140,6 +147,7 @@ function onAct(ws, m) {
       room.showScores = false;
       room.bell.order = [];
       room.gtype = m.game;
+      dayStat().games++; stats.games[m.game] = (stats.games[m.game] || 0) + 1;
       room.game = G.init(room, m.cfg || {});
       room.game.stamp = 0;
     },
@@ -252,11 +260,24 @@ function readBody(req, max = 4096) {
   });
 }
 const devKeyOk = (k) => !!process.env.DEV_KEY && typeof k === 'string' && k.length === process.env.DEV_KEY.length && require('crypto').timingSafeEqual(Buffer.from(k), Buffer.from(process.env.DEV_KEY));
+function statsHtml() {
+  let online = 0, live = 0;
+  for (const r of rooms.values()) { const n = [...r.players.values()].filter((p) => p.on > 0).length; online += n; if (n) live++; }
+  const days = Object.entries(stats.days).sort().reverse().slice(0, 14);
+  const tot = days.reduce((a, [, v]) => ({ rooms: a.rooms + v.rooms, players: a.players + v.players, games: a.games + v.games }), { rooms: 0, players: 0, games: 0 });
+  const names = { outsider: 'برا السالفة', top10: 'توب ١٠', mafia: 'المافيا', taboo: 'قول بس لا تقول', charades: 'ولا كلمة', sinjim: 'سين جيم', fawazeer: 'فوازير', wavelength: 'على نفس الموجة', atrash: 'مين الأطرش', blacknight: 'الليل الأسود', fibs: 'أحلى كذبة', story: 'وش القصة؟' };
+  const gl = Object.entries(stats.games).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${escH(names[k] || k)}</td><td>${v}</td></tr>`).join('') || '<tr><td colspan=2>لا شيء بعد</td></tr>';
+  const dl = days.map(([d, v]) => `<tr><td>${d}</td><td>${v.rooms}</td><td>${v.players}</td><td>${v.games}</td></tr>`).join('') || '<tr><td colspan=4>لا شيء بعد</td></tr>';
+  return `<h1>الإحصائيات</h1><div class="s"><p>الحين: <b>${online}</b> لاعب متصل في <b>${live}</b> غرفة نشطة (${rooms.size} غرفة مفتوحة)</p>
+<p>منذ آخر تشغيل (${escH(new Date(stats.since).toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh' }))}): <b>${tot.rooms}</b> غرفة · <b>${tot.players}</b> لاعب · <b>${tot.games}</b> لعبة</p>
+<table><tr><th>اليوم</th><th>غرف</th><th>لاعبين</th><th>ألعاب</th></tr>${dl}</table><br><table><tr><th>اللعبة</th><th>مرات اللعب</th></tr>${gl}</table>
+<p class="m">الأرقام تنمسح مع كل نشر أو إعادة تشغيل.</p></div>`;
+}
 function devPage(key) {
   const rows = suggestions.slice().reverse().map((x) => `<div class="s"><div class="m"><b>${escH(x.name || 'بدون اسم')}</b> · ${escH(new Date(x.at).toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh' }))}</div><p>${escH(x.text)}</p>
     <form method="post" action="/dev/del"><input type="hidden" name="key" value="${escH(key)}"><input type="hidden" name="id" value="${x.id}"><button>حذف</button></form></div>`).join('') || '<p class="e">ما فيه اقتراحات بعد.</p>';
-  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>اقتراحات لعّوب</title>
-<style>body{font-family:system-ui,sans-serif;background:#15111d;color:#f6ecda;margin:0;padding:20px;max-width:720px;margin-inline:auto}h1{color:#ffc43d}.s{background:#1d1829;border:2px solid #3a3150;border-radius:16px;padding:14px;margin:12px 0}.m{opacity:.7;font-size:.85rem}p{white-space:pre-wrap;margin:8px 0;font-size:1.05rem}button{background:#3a3150;color:#f6ecda;border:0;border-radius:10px;padding:6px 14px;font:inherit}.e{opacity:.6}</style></head><body><h1>الاقتراحات (${suggestions.length})</h1>${rows}</body></html>`;
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>لوحة لعّوب</title>
+<style>body{font-family:system-ui,sans-serif;background:#15111d;color:#f6ecda;margin:0;padding:20px;max-width:720px;margin-inline:auto}h1{color:#ffc43d}.s{background:#1d1829;border:2px solid #3a3150;border-radius:16px;padding:14px;margin:12px 0}.m{opacity:.7;font-size:.85rem}p{white-space:pre-wrap;margin:8px 0;font-size:1.05rem}button{background:#3a3150;color:#f6ecda;border:0;border-radius:10px;padding:6px 14px;font:inherit}.e{opacity:.6}table{border-collapse:collapse;width:100%}td,th{border:1px solid #3a3150;padding:6px 10px;text-align:center}</style></head><body>${statsHtml()}<h1>الاقتراحات (${suggestions.length})</h1>${rows}</body></html>`;
 }
 
 // ---------- HTTP ----------
